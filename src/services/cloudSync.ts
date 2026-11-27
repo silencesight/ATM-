@@ -1370,6 +1370,43 @@ export async function dispatchStudentAction(
           },
           { onConflict: 'id' }
         );
+
+        // Two students often finish the same UNO match at the same instant, and each one
+        // does read-merge-write on the shared state row, so one write can silently erase the
+        // other (the winner's E$ prize vanished this way). Verify against the RAW stored row
+        // and re-apply until this result is really persisted.
+        if (action.type === 'UNO_MATCH_RESULT') {
+          const dedupeKey = `${action.matchId}::${action.studentId}`;
+          let finalState = stateWithStamp;
+          for (let attempt = 0; attempt < 5; attempt++) {
+            await new Promise((r) => setTimeout(r, 500 + Math.floor(Math.random() * 600)));
+            const { data: rawRow } = await supabase
+              .from('atm_classroom_state')
+              .select('state')
+              .eq('id', 'main')
+              .maybeSingle();
+            const rawState = rawRow?.state as CloudClassroomState | undefined;
+            if (!rawState || !Array.isArray(rawState.students)) break;
+            const me = rawState.students.find((s) => s.id === action.studentId);
+            if ((me?.unoStats?.processedMatchIds || []).includes(dedupeKey)) {
+              finalState = rawState;
+              break;
+            }
+            const reapplied = applyStudentActionToState(rawState, action);
+            const retryIso = new Date().toISOString();
+            finalState = { ...reapplied, updatedAt: retryIso };
+            await supabase.from('atm_classroom_state').upsert(
+              {
+                id: 'main',
+                version: finalState.version || 4,
+                updated_at: retryIso,
+                state: finalState,
+              },
+              { onConflict: 'id' }
+            );
+          }
+          return { ok: true, updatedState: finalState };
+        }
         return { ok: true, updatedState: stateWithStamp };
       }
     } catch {
