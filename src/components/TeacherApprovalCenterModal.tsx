@@ -15,6 +15,8 @@ import {
   ScrollText,
   Calendar,
   ShieldCheck,
+  Palette,
+  Trophy,
 } from 'lucide-react';
 import { PendingStudentRequest, Student, TeacherSettings } from '../types';
 import { StudentAvatar } from './StudentAvatar';
@@ -25,7 +27,11 @@ interface TeacherApprovalCenterModalProps {
   requests: PendingStudentRequest[];
   students: Student[];
   settings: TeacherSettings;
-  onApproveRequest: (requestId: string, teacherNote?: string) => void;
+  onApproveRequest: (
+    requestId: string,
+    teacherNote?: string,
+    options?: { pickAsDrawingWinner?: boolean }
+  ) => void;
   onRejectRequest: (requestId: string, teacherNote?: string) => void;
   onApproveAllPending: () => void;
 }
@@ -43,6 +49,7 @@ export const TeacherApprovalCenterModal: React.FC<TeacherApprovalCenterModalProp
     | 'all'
     | 'loan_payment'
     | 'contract_submission'
+    | 'drawing_submission'
     | 'store_purchase'
     | 'loan_request'
     | 'p2p_transfer'
@@ -165,6 +172,12 @@ export const TeacherApprovalCenterModal: React.FC<TeacherApprovalCenterModalProp
               id: 'contract_submission',
               label: `Contracts Wall Photos (${
                 pendingOnly.filter((r) => r.type === 'contract_submission').length
+              })`,
+            },
+            {
+              id: 'drawing_submission',
+              label: `Drawing Time Event (${
+                pendingOnly.filter((r) => r.type === 'drawing_submission').length
               })`,
             },
             {
@@ -463,6 +476,66 @@ export const TeacherApprovalCenterModal: React.FC<TeacherApprovalCenterModalProp
                             </p>
                           </div>
                         )}
+
+                        {req.type === 'drawing_submission' && req.drawingSubmissionData && (
+                          <div className="space-y-3 pt-1">
+                            <div className="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl bg-fuchsia-500/15 border border-fuchsia-400/40 text-fuchsia-200 text-xs font-mono font-bold">
+                              <Palette className="w-3.5 h-3.5 text-fuchsia-300" />
+                              <span>
+                                15th Drawing Time Event • Required Word:{' '}
+                                <strong className="text-white uppercase">
+                                  &ldquo;{req.drawingSubmissionData.category}&rdquo;
+                                </strong>{' '}
+                                • Reward: +E${req.drawingSubmissionData.rewardAmount.toLocaleString()}
+                              </span>
+                            </div>
+
+                            {req.drawingSubmissionData.studentNotes && (
+                              <p className="text-xs font-mono text-on-surface-variant italic">
+                                Student Note: "{req.drawingSubmissionData.studentNotes}"
+                              </p>
+                            )}
+
+                            {req.drawingSubmissionData.drawingPhotoDataUrl && (
+                              <div className="flex items-center gap-3 pt-1">
+                                <div
+                                  onClick={() =>
+                                    setZoomedPhoto({
+                                      url: req.drawingSubmissionData!.drawingPhotoDataUrl,
+                                      studentName: `${req.studentName} — Drawing Time (${req.drawingSubmissionData!.category})`,
+                                      creditValue: req.drawingSubmissionData!.rewardAmount,
+                                    })
+                                  }
+                                  className="relative group w-44 h-32 rounded-2xl overflow-hidden border-2 border-fuchsia-400/55 cursor-pointer bg-black"
+                                >
+                                  <img
+                                    src={req.drawingSubmissionData.drawingPhotoDataUrl}
+                                    alt="Student Drawing"
+                                    className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                                  />
+                                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 flex items-center justify-center gap-1.5 text-white text-xs font-mono font-bold transition-opacity">
+                                    <ZoomIn className="w-4 h-4" />
+                                    Inspect Drawing
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setZoomedPhoto({
+                                      url: req.drawingSubmissionData!.drawingPhotoDataUrl,
+                                      studentName: `${req.studentName} — Drawing Time (${req.drawingSubmissionData!.category})`,
+                                      creditValue: req.drawingSubmissionData!.rewardAmount,
+                                    })
+                                  }
+                                  className="px-3.5 py-2 rounded-xl glass-pill text-xs font-mono font-bold text-fuchsia-300 hover:border-fuchsia-400 flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  <ImageIcon className="w-4 h-4" />
+                                  Open Full-Screen Drawing
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -481,6 +554,19 @@ export const TeacherApprovalCenterModal: React.FC<TeacherApprovalCenterModalProp
                           placeholder="Optional teacher note..."
                           className="glass-panel rounded-xl px-3 py-2 text-xs font-mono text-on-surface placeholder:text-on-surface-variant/50 focus:outline-none w-full sm:w-56"
                         />
+                        {req.type === 'drawing_submission' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onApproveRequest(req.id, noteVal, { pickAsDrawingWinner: true })
+                            }
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-gradient-to-r from-amber-400 to-fuchsia-500 text-black text-xs font-headline font-extrabold flex items-center justify-center gap-1.5 shadow-lg cursor-pointer hover:brightness-110 transition-all"
+                            title="Awards E$3,000 AND features this drawing below the Leaderboard for 48 hours before auto-deleting!"
+                          >
+                            <Trophy className="w-4 h-4" />
+                            <span>Best-2 Winner (+E$3k &amp; 2-Day Showcase)</span>
+                          </button>
+                        )}
                         <div className="flex items-center gap-2">
                           <button
                             type="button"
@@ -488,7 +574,7 @@ export const TeacherApprovalCenterModal: React.FC<TeacherApprovalCenterModalProp
                             className="flex-1 sm:flex-initial liquid-button-primary px-4 py-2.5 rounded-xl text-xs font-headline font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <CheckCircle2 className="w-4 h-4" />
-                            Approve
+                            {req.type === 'drawing_submission' ? 'Approve (+E$3k)' : 'Approve'}
                           </button>
                           <button
                             type="button"

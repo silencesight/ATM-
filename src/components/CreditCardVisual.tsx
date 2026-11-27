@@ -6,6 +6,11 @@ import {
   formatCardNumber,
   DEFAULT_TEACHER_SETTINGS,
 } from '../utils/creditCalculator';
+import {
+  CARD_DESIGN_THEMES,
+  CUSTOM_BADGE_COLOR_STYLES,
+} from '../utils/studentFormatters';
+import { UnoGemBadge } from './UnoGemBadge';
 
 interface CreditCardVisualProps {
   student: Student;
@@ -36,15 +41,15 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
   const isUltra = printDensity === 'ultra-compact';
   const isCompact = printDensity === 'compact' || isUltra;
 
-  const themeHoloClass: Record<string, string> = {
-    gold: 'from-[#6b440a] via-[#2c1d09] to-[#0b0e17] border-amber-400/50 shadow-amber-500/20',
-    sapphire: 'from-[#005577] via-[#1b225e] to-[#0b0e17] border-[#00f0ff]/45 shadow-[#00f0ff]/20',
-    emerald: 'from-[#005e43] via-[#0b3831] to-[#0b0e17] border-[#65f2b5]/45 shadow-[#65f2b5]/20',
-    obsidian: 'from-[#1f2433] via-[#121521] to-[#07090f] border-white/25 shadow-black/50',
-    ruby: 'from-[#6e1227] via-[#360d1c] to-[#0b0e17] border-rose-400/45 shadow-rose-500/20',
-  };
-
-  const currentGradient = themeHoloClass[student.cardDesignTheme] || themeHoloClass.sapphire;
+  const activeTheme =
+    CARD_DESIGN_THEMES[student.cardDesignTheme] || CARD_DESIGN_THEMES.sapphire;
+  const currentGradient = activeTheme.holoGradient;
+  const customBadge = student.customCardBadge || null;
+  const customBadgeStyle = customBadge
+    ? CUSTOM_BADGE_COLOR_STYLES[customBadge.color] || CUSTOM_BADGE_COLOR_STYLES.gold
+    : null;
+  const unoNetWins = student.unoStats?.rankedNetWins || 0;
+  const hasAboveCardBadges = Boolean(customBadge) || unoNetWins >= 5;
 
   const maskedNumber =
     showFullNumber || !interactive
@@ -57,6 +62,26 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
         isUltra ? 'w-full' : compact || isCompact ? 'w-full max-w-sm' : 'w-full max-w-md'
       } mx-auto select-none`}
     >
+      {/* Above-Card Performance & UNO Gem Badges */}
+      {interactive && hasAboveCardBadges && (
+        <div className="flex flex-wrap items-center gap-1.5 mb-2 px-1">
+          {customBadge && customBadgeStyle && (
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10.5px] font-headline font-extrabold uppercase tracking-wider backdrop-blur-md transition-all ${customBadgeStyle.pillClass}`}
+              title={
+                customBadge.reason
+                  ? `${customBadge.title}: ${customBadge.reason}`
+                  : customBadge.title
+              }
+            >
+              <span className="text-xs leading-none">{customBadge.icon}</span>
+              <span>{customBadge.title}</span>
+            </span>
+          )}
+          <UnoGemBadge netWins={unoNetWins} size="sm" hideIfUnranked={true} />
+        </div>
+      )}
+
       {/* Front / Back Flip & Reveal Controls */}
       {interactive && (
         <div className="flex items-center justify-between mb-2.5 px-1 text-xs">
@@ -132,7 +157,7 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
         <div
           className="absolute -top-20 -right-20 w-52 h-52 rounded-full pointer-events-none opacity-35 blur-2xl"
           style={{
-            background: 'radial-gradient(circle, rgba(0,240,255,0.6) 0%, transparent 70%)',
+            background: `radial-gradient(circle, ${activeTheme.orbGlow} 0%, transparent 70%)`,
           }}
         />
 

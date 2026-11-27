@@ -19,6 +19,9 @@ export const DEFAULT_TEACHER_SETTINGS: TeacherSettings = {
   classroomTitle: 'ESL Financial Literacy Project',
   cloudDatabaseUrl: 'https://fovucovcxlwutweyldai.supabase.co',
   cloudSupabaseKey: 'sb_publishable_b9Pd24FUbxxAdLb6YwXTsA_PkWFf8XS',
+  unoArenaOpen: true,
+  drawingEventManualOpen: false,
+  featuredDrawings: [],
 };
 
 export const CREDIT_TIERS: CreditTier[] = [

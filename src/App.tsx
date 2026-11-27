@@ -33,7 +33,14 @@ import {
   PendingStudentRequest,
   BalanceDisclaimerNotice,
   P2PTransferRecord,
+  CardDesignTheme,
+  StudentCustomBadge,
+  FeaturedDrawingWinner,
 } from './types';
+import {
+  FEATURED_DRAWING_DURATION_MS,
+  formatLeaderboardShortName,
+} from './utils/studentFormatters';
 import {
   CloudClassroomState,
   StudentActionPayload,
@@ -212,6 +219,9 @@ export default function App() {
             contractSubmissionData: req.contractSubmissionData
               ? { ...req.contractSubmissionData, notebookPhotoDataUrl: '' }
               : undefined,
+            drawingSubmissionData: req.drawingSubmissionData
+              ? { ...req.drawingSubmissionData, drawingPhotoDataUrl: '' }
+              : undefined,
           };
         }
         return req;
@@ -261,6 +271,32 @@ export default function App() {
   useEffect(() => {
     saveClassrooms(classrooms);
   }, [classrooms]);
+
+  // Automatically purge Best-2 Featured Drawings once their 48-hour (2-day) showcase window expires
+  useEffect(() => {
+    const pruneExpiredDrawings = () => {
+      setSettings((prev) => {
+        if (!Array.isArray(prev.featuredDrawings) || prev.featuredDrawings.length === 0) {
+          return prev;
+        }
+        const nowMs = Date.now();
+        const stillValid = prev.featuredDrawings.filter((fd) => {
+          if (!fd || !fd.photoDataUrl || !fd.expiresAt) return false;
+          const exp = new Date(fd.expiresAt).getTime();
+          return !Number.isNaN(exp) && exp > nowMs;
+        });
+        if (stillValid.length === prev.featuredDrawings.length) return prev;
+        return {
+          ...prev,
+          featuredDrawings: stillValid,
+        };
+      });
+    };
+
+    pruneExpiredDrawings();
+    const timerId = window.setInterval(pruneExpiredDrawings, 60000);
+    return () => clearInterval(timerId);
+  }, []);
 
   // Sync to localStorage
   useEffect(() => {
@@ -935,12 +971,35 @@ export default function App() {
               })
             );
           }
+          if (req.type === 'drawing_submission' && req.drawingSubmissionData) {
+            const drawData = req.drawingSubmissionData;
+            setStudents((stPrev) =>
+              stPrev.map((s) =>
+                s.id === req.studentId
+                  ? {
+                      ...s,
+                      drawingPromptLocks: {
+                        ...(s.drawingPromptLocks || {}),
+                        [drawData.eventCycleId]: {
+                          category: drawData.category,
+                          acceptedAt:
+                            s.drawingPromptLocks?.[drawData.eventCycleId]?.acceptedAt ||
+                            req.createdAt,
+                          submittedAt: req.createdAt,
+                        },
+                      },
+                    }
+                  : s
+              )
+            );
+          }
           const labelMap: Record<PendingStudentRequest['type'], string> = {
             loan_payment: 'Notebook Photo Loan Payment',
             loan_request: 'New Loan Request',
             store_purchase: 'School Store Order',
             p2p_transfer: 'Friend Money Transfer',
             contract_submission: 'Contract Notebook Photo',
+            drawing_submission: '15th Drawing Time Artwork',
           };
           addToast(
             'info',
@@ -949,6 +1008,104 @@ export default function App() {
           );
           return [req, ...prev];
         });
+      } else if (action.type === 'LOCK_DRAWING_PROMPT') {
+        setStudents((prev) =>
+          prev.map((s) => {
+            if (s.id !== action.studentId) return s;
+            const existing = s.drawingPromptLocks?.[action.eventCycleId];
+            if (existing?.acceptedAt) return s;
+            return {
+              ...s,
+              drawingPromptLocks: {
+                ...(s.drawingPromptLocks || {}),
+                [action.eventCycleId]: {
+                  category: action.category,
+                  acceptedAt: action.createdAt || new Date().toISOString(),
+                  submittedAt: existing?.submittedAt,
+                },
+              },
+            };
+          })
+        );
+        removeCloudStudentAction(
+          action.id,
+          settings.cloudDatabaseUrl,
+          settings.cloudSupabaseKey
+        );
+      } else if (action.type === 'UNO_MATCH_RESULT') {
+        const nowIso = action.createdAt || new Date().toISOString();
+        setStudents((prev) =>
+          prev.map((s) => {
+            if (s.id !== action.studentId) return s;
+            const prevStats = s.unoStats || {
+              rankedNetWins: 0,
+              totalRankedWins: 0,
+              totalRankedLosses: 0,
+              customRoundsWon: 0,
+              processedMatchIds: [],
+            };
+            const dedupeKey = `${action.matchId}::${action.studentId}`;
+            if ((prevStats.processedMatchIds || []).includes(dedupeKey)) {
+              return s;
+            }
+            const rewardDelta = action.won
+              ? Math.max(0, Math.floor(action.rewardEarned || 0))
+              : 0;
+            const nextNetWins =
+              action.mode === 'ranked'
+                ? action.won
+                  ? prevStats.rankedNetWins + 1
+                  : Math.max(0, prevStats.rankedNetWins - 1)
+                : prevStats.rankedNetWins;
+
+            return {
+              ...s,
+              currentBalance: s.currentBalance + rewardDelta,
+              englishRewardsHistory:
+                rewardDelta > 0
+                  ? [
+                      {
+                        id: `uno-rew-${action.matchId}-${s.id}`,
+                        studentId: s.id,
+                        studentName: s.name,
+                        amount: rewardDelta,
+                        reason:
+                          action.mode === 'ranked'
+                            ? `UNO Ranked Match Victory (+E$${rewardDelta})`
+                            : `UNO Custom Room Round Won (+E$${rewardDelta})`,
+                        createdAt: nowIso,
+                      },
+                      ...(s.englishRewardsHistory || []),
+                    ]
+                  : s.englishRewardsHistory,
+              unoStats: {
+                rankedNetWins: nextNetWins,
+                totalRankedWins:
+                  action.mode === 'ranked' && action.won
+                    ? prevStats.totalRankedWins + 1
+                    : prevStats.totalRankedWins,
+                totalRankedLosses:
+                  action.mode === 'ranked' && !action.won
+                    ? prevStats.totalRankedLosses + 1
+                    : prevStats.totalRankedLosses,
+                customRoundsWon:
+                  action.mode === 'custom' && action.won
+                    ? prevStats.customRoundsWon + 1
+                    : prevStats.customRoundsWon,
+                processedMatchIds: [dedupeKey, ...(prevStats.processedMatchIds || [])].slice(
+                  0,
+                  120
+                ),
+                lastPlayedAt: nowIso,
+              },
+            };
+          })
+        );
+        removeCloudStudentAction(
+          action.id,
+          settings.cloudDatabaseUrl,
+          settings.cloudSupabaseKey
+        );
       } else if (action.type === 'CANCEL_REQUEST') {
         setPendingRequests((prev) => {
           const target = prev.find((r) => r.id === action.requestId && r.status === 'pending');
@@ -2748,12 +2905,166 @@ export default function App() {
     );
   };
 
+  // Customize student SmartPass card color, above-card performance badge, & leaderboard short name
+  const handleCustomizeStudentCard = (
+    studentId: string,
+    updates: {
+      cardDesignTheme: CardDesignTheme;
+      customCardBadge: StudentCustomBadge | null;
+      leaderboardDisplayName?: string;
+    }
+  ) => {
+    setStudents((prev) =>
+      prev.map((s) =>
+        s.id === studentId
+          ? {
+              ...s,
+              cardDesignTheme: updates.cardDesignTheme,
+              customCardBadge: updates.customCardBadge,
+              leaderboardDisplayName: updates.leaderboardDisplayName,
+            }
+          : s
+      )
+    );
+    const target = students.find((s) => s.id === studentId);
+    addToast(
+      'success',
+      'SmartPass Card Customized',
+      `Updated card color${
+        updates.customCardBadge ? ` & "${updates.customCardBadge.title}" badge` : ''
+      } for ${target?.name || 'Student'}.`
+    );
+  };
+
   // Approve a pending student request from the Student Web App
-  const handleApprovePendingRequest = (requestId: string, teacherNote?: string) => {
+  const handleApprovePendingRequest = (
+    requestId: string,
+    teacherNote?: string,
+    options?: { pickAsDrawingWinner?: boolean }
+  ) => {
     const req = pendingRequests.find((r) => r.id === requestId && r.status === 'pending');
     if (!req) return;
 
     const nowIso = new Date().toISOString();
+
+    if (req.type === 'drawing_submission' && req.drawingSubmissionData) {
+      const drawData = req.drawingSubmissionData;
+      const prize = drawData.rewardAmount || 3000;
+      const isWinner = Boolean(options?.pickAsDrawingWinner);
+      const targetStudent = students.find((s) => s.id === req.studentId);
+
+      if (targetStudent) {
+        const newBal = targetStudent.currentBalance + prize;
+        const disc = buildBalanceDisclaimer(
+          targetStudent.id,
+          targetStudent.currentBalance,
+          newBal,
+          isWinner
+            ? `🏆 15th Drawing Time TOP-2 WINNER ("${drawData.category}")! Featured below the Leaderboard for 48 hours!${
+                teacherNote ? ` Note: ${teacherNote}` : ''
+              }`
+            : `🎨 15th Drawing Time Approved ("${drawData.category}")!${
+                teacherNote ? ` Note: ${teacherNote}` : ''
+              }`,
+          'reward'
+        );
+
+        setStudents((prev) =>
+          prev.map((s) =>
+            s.id === targetStudent.id
+              ? {
+                  ...s,
+                  currentBalance: newBal,
+                  disclaimers: [disc, ...(s.disclaimers || [])],
+                  englishRewardsHistory: [
+                    {
+                      id: `draw-rew-${Date.now()}`,
+                      studentId: s.id,
+                      studentName: s.name,
+                      amount: prize,
+                      reason: isWinner
+                        ? `Drawing Time Best-2 Winner ("${drawData.category}")`
+                        : `Drawing Time Approved ("${drawData.category}")`,
+                      createdAt: nowIso,
+                    },
+                    ...(s.englishRewardsHistory || []),
+                  ],
+                }
+              : s
+          )
+        );
+
+        if (isWinner && drawData.drawingPhotoDataUrl) {
+          const expiresAt = new Date(Date.now() + FEATURED_DRAWING_DURATION_MS).toISOString();
+          const newFeatured: FeaturedDrawingWinner = {
+            id: `feat_draw_${req.id}`,
+            studentId: targetStudent.id,
+            studentName: targetStudent.name,
+            displayShortName: formatLeaderboardShortName(targetStudent),
+            className: targetStudent.className,
+            category: drawData.category,
+            photoDataUrl: drawData.drawingPhotoDataUrl,
+            approvedAt: nowIso,
+            expiresAt,
+            teacherNote,
+          };
+
+          setSettings((prev) => {
+            const activeExisting = (prev.featuredDrawings || []).filter(
+              (fd) => new Date(fd.expiresAt).getTime() > Date.now()
+            );
+            return {
+              ...prev,
+              featuredDrawings: [newFeatured, ...activeExisting].slice(0, 2),
+            };
+          });
+        }
+
+        addToast(
+          'success',
+          isWinner ? '🏆 Best-2 Drawing Winner Selected!' : '🎨 Drawing Approved (+E$3,000)',
+          isWinner
+            ? `Awarded +E$${prize.toLocaleString()} to ${
+                targetStudent.name
+              } & showcased below the Leaderboard for 48 hours!`
+            : `Awarded +E$${prize.toLocaleString()} to ${
+                targetStudent.name
+              } and deleted raw photo to save space.`
+        );
+      }
+
+      // Immediately delete raw photo from pendingRequests
+      setPendingRequests((prev) =>
+        prev.map((r) =>
+          r.id === requestId
+            ? {
+                ...r,
+                status: 'approved',
+                reviewedAt: nowIso,
+                teacherNote:
+                  teacherNote ||
+                  (isWinner
+                    ? 'Selected as Top-2 Drawing Winner (+E$3,000)!'
+                    : 'Drawing approved (+E$3,000)!'),
+                drawingSubmissionData: r.drawingSubmissionData
+                  ? {
+                      ...r.drawingSubmissionData,
+                      drawingPhotoDataUrl: '',
+                      isFeaturedWinner: isWinner,
+                    }
+                  : undefined,
+              }
+            : r
+        )
+      );
+
+      removeCloudStudentAction(
+        `act_${requestId}`,
+        settings.cloudDatabaseUrl,
+        settings.cloudSupabaseKey
+      );
+      return;
+    }
 
     if (req.type === 'contract_submission' && req.contractSubmissionData) {
       const subData = req.contractSubmissionData;
@@ -3199,6 +3510,9 @@ export default function App() {
               contractSubmissionData: r.contractSubmissionData
                 ? { ...r.contractSubmissionData, notebookPhotoDataUrl: '' }
                 : undefined,
+              drawingSubmissionData: r.drawingSubmissionData
+                ? { ...r.drawingSubmissionData, drawingPhotoDataUrl: '' }
+                : undefined,
             }
           : r
       )
@@ -3436,6 +3750,8 @@ export default function App() {
               onChangeStudentPassword={handleChangeStudentPassword}
               onDisburseSalaries={handleDisburseSalaries}
               onGrantSalaryRaise={handleGrantSalaryRaise}
+              onCustomizeStudentCard={handleCustomizeStudentCard}
+              onUpdateSettings={setSettings}
             />
           )}
 

@@ -33,6 +33,9 @@ import {
   Bell,
   Globe,
   Briefcase,
+  FileDown,
+  Palette,
+  Gamepad2,
 } from 'lucide-react';
 import { StudentAvatar } from './StudentAvatar';
 import {
@@ -43,12 +46,22 @@ import {
   StoreItem,
   EnglishSubmission,
   BalanceAdjustmentTransaction,
+  CardDesignTheme,
+  StudentCustomBadge,
 } from '../types';
 import {
   getCreditTier,
   getDaysDifference,
   formatCardNumber,
 } from '../utils/creditCalculator';
+import {
+  CARD_DESIGN_THEMES,
+  CUSTOM_BADGE_COLOR_STYLES,
+} from '../utils/studentFormatters';
+import { ClassCredentialsPdfModal } from './ClassCredentialsPdfModal';
+import { CardCustomizationModal } from './CardCustomizationModal';
+import { LeaderboardAndShowcase } from './LeaderboardAndShowcase';
+import { UnoGemBadge } from './UnoGemBadge';
 import { LoanRequestModal } from './LoanRequestModal';
 import { EnglishSubmissionModal } from './EnglishSubmissionModal';
 import { QuickAddDailyDollarsModal } from './QuickAddDailyDollarsModal';
@@ -147,6 +160,15 @@ export interface TeacherDashboardProps {
     reason: string,
     creditScoreBonus?: number
   ) => void;
+  onCustomizeStudentCard?: (
+    studentId: string,
+    updates: {
+      cardDesignTheme: CardDesignTheme;
+      customCardBadge: StudentCustomBadge | null;
+      leaderboardDisplayName?: string;
+    }
+  ) => void;
+  onUpdateSettings?: (newSettings: TeacherSettings) => void;
 }
 
 export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
@@ -190,6 +212,8 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   onChangeStudentPassword,
   onDisburseSalaries,
   onGrantSalaryRaise,
+  onCustomizeStudentCard,
+  onUpdateSettings,
 }) => {
   const [localClassFilter, setLocalClassFilter] = useState<string>(selectedClassId);
   const effectiveClassFilter = onSelectClass ? selectedClassId : localClassFilter;
@@ -242,6 +266,8 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   const [studentForPasswordModal, setStudentForPasswordModal] = useState<Student | null>(null);
   const [isSalaryModalOpen, setIsSalaryModalOpen] = useState(false);
   const [selectedStudentForSalaryRaise, setSelectedStudentForSalaryRaise] = useState<Student | null>(null);
+  const [isCredentialsPdfModalOpen, setIsCredentialsPdfModalOpen] = useState(false);
+  const [studentForCardCustomization, setStudentForCardCustomization] = useState<Student | null>(null);
   const [ledgerFilter, setLedgerFilter] = useState<'all' | 'grants' | 'adjustments' | 'loans'>(
     'all'
   );
@@ -600,6 +626,82 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             <Briefcase className="w-3.5 h-3.5 text-emerald-400" />
             <span>Pay Salaries</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setIsCredentialsPdfModalOpen(true)}
+            className="glass-pill px-3.5 py-2 rounded-full text-xs font-medium text-cyan-200 hover:border-cyan-400/60 hover:bg-cyan-500/10 transition-all flex items-center gap-1.5 cursor-pointer"
+            title="Download PDF with Usernames & Passwords per Class"
+          >
+            <FileDown className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Credentials PDF</span>
+          </button>
+
+          {onCustomizeStudentCard && students.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setStudentForCardCustomization(filteredStudents[0] || students[0])}
+              className="glass-pill px-3.5 py-2 rounded-full text-xs font-medium text-purple-200 hover:border-purple-400/60 hover:bg-purple-500/10 transition-all flex items-center gap-1.5 cursor-pointer"
+              title="Customize Credit Card Colors & Above-Card Performance Badges"
+            >
+              <Palette className="w-3.5 h-3.5 text-purple-400" />
+              <span>Cards &amp; Badges</span>
+            </button>
+          )}
+
+          {onUpdateSettings && (
+            <>
+              <button
+                type="button"
+                onClick={() =>
+                  onUpdateSettings({
+                    ...settings,
+                    unoArenaOpen: settings.unoArenaOpen === false ? true : false,
+                  })
+                }
+                className={`px-3.5 py-2 rounded-full text-xs font-medium border transition-all flex items-center gap-1.5 cursor-pointer ${
+                  settings.unoArenaOpen !== false
+                    ? 'bg-amber-500/15 border-amber-400/45 text-amber-200 hover:bg-amber-500/25'
+                    : 'glass-pill text-rose-300 border-rose-400/45'
+                }`}
+                title="Open or Pause Student UNO Arena during class lessons"
+              >
+                <Gamepad2 className="w-3.5 h-3.5" />
+                <span>
+                  {settings.unoArenaOpen !== false ? 'UNO: Open' : 'UNO: Paused'}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const nextOpen = !settings.drawingEventManualOpen;
+                  onUpdateSettings({
+                    ...settings,
+                    drawingEventManualOpen: nextOpen,
+                    drawingEventManualCycleId: nextOpen
+                      ? `draw-manual-${Date.now()}`
+                      : settings.drawingEventManualCycleId,
+                  });
+                }}
+                className={`px-3.5 py-2 rounded-full text-xs font-medium border transition-all flex items-center gap-1.5 cursor-pointer ${
+                  settings.drawingEventManualOpen || new Date().getDate() === 15
+                    ? 'bg-fuchsia-500/20 border-fuchsia-400/55 text-fuchsia-200'
+                    : 'glass-pill text-on-surface-variant hover:text-fuchsia-200'
+                }`}
+                title="Automatically runs every 15th of the month — click to manually open or close Drawing Time right now!"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-fuchsia-400" />
+                <span>
+                  {new Date().getDate() === 15
+                    ? '15th Drawing: LIVE'
+                    : settings.drawingEventManualOpen
+                    ? 'Drawing Event: LIVE'
+                    : 'Drawing Event (15th)'}
+                </span>
+              </button>
+            </>
+          )}
 
           <button
             type="button"
@@ -1175,6 +1277,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           </div>
         </div>
 
+        {/* 6.5 GLOBAL TOP-4 RICHEST LEADERBOARD & BEST-2 DRAWINGS SHOWCASE */}
+        <LeaderboardAndShowcase
+          students={students}
+          featuredDrawings={settings.featuredDrawings}
+        />
+
         {/* 7. STUDENT INSTRUMENTS MATRIX (CARDS VIEW) */}
         {viewMode === 'cards' ? (
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
@@ -1192,7 +1300,11 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
               const loanDaysInfo = activeLoan ? getDaysDifference(activeLoan.dueDate) : null;
               const holoClass = isDelisted
                 ? 'holo-card-delisted'
-                : holoStyleMap[student.cardDesignTheme] || 'holo-card-cyan';
+                : holoStyleMap[student.cardDesignTheme] ||
+                  `bg-gradient-to-br ${
+                    CARD_DESIGN_THEMES[student.cardDesignTheme]?.holoGradient ||
+                    CARD_DESIGN_THEMES.sapphire.holoGradient
+                  } border`;
 
               return (
                 <div
@@ -1243,8 +1355,8 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                       </div>
                     </div>
 
-                    {/* Dedicated 7-Button Quick Utility Toolbar Row (Never Overlaps Student Name) */}
-                    <div className="glass-well rounded-xl p-1 grid grid-cols-7 gap-1 w-full">
+                    {/* Dedicated 8-Button Quick Utility Toolbar Row */}
+                    <div className="glass-well rounded-xl p-1 grid grid-cols-8 gap-1 w-full">
                       <button
                         type="button"
                         onClick={() => setStudentForHistory(student)}
@@ -1252,6 +1364,18 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                         className="py-1.5 rounded-lg hover:bg-surface-container-high/60 text-on-surface-variant hover:text-primary-container transition-colors flex items-center justify-center"
                       >
                         <History className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStudentForCardCustomization(student)}
+                        title="Customize Card Color & Above-Card Performance Badge"
+                        className={`py-1.5 rounded-lg hover:bg-surface-container-high/60 transition-colors flex items-center justify-center ${
+                          student.customCardBadge
+                            ? 'text-purple-300 hover:text-purple-200'
+                            : 'text-on-surface-variant hover:text-purple-300'
+                        }`}
+                      >
+                        <Palette className="w-3.5 h-3.5" />
                       </button>
                       <button
                         type="button"
@@ -1327,6 +1451,29 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                       </button>
                     </div>
                   </div>
+
+                  {/* Above-Card Performance Badge & UNO Ranked Gem Badge */}
+                  {(student.customCardBadge || (student.unoStats?.rankedNetWins || 0) >= 5) && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {student.customCardBadge && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[10px] font-headline font-extrabold uppercase tracking-wider ${
+                            CUSTOM_BADGE_COLOR_STYLES[student.customCardBadge.color]?.pillClass ||
+                            CUSTOM_BADGE_COLOR_STYLES.gold.pillClass
+                          }`}
+                          title={student.customCardBadge.reason || student.customCardBadge.title}
+                        >
+                          <span>{student.customCardBadge.icon}</span>
+                          <span>{student.customCardBadge.title}</span>
+                        </span>
+                      )}
+                      <UnoGemBadge
+                        netWins={student.unoStats?.rankedNetWins || 0}
+                        size="xs"
+                        hideIfUnranked={true}
+                      />
+                    </div>
+                  )}
 
                   {/* Embedded Mini Holographic SmartPass */}
                   <div
@@ -2094,6 +2241,26 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
           students={students}
           settings={settings}
           onGrantSalaryRaise={onGrantSalaryRaise}
+        />
+      )}
+
+      <ClassCredentialsPdfModal
+        isOpen={isCredentialsPdfModalOpen}
+        onClose={() => setIsCredentialsPdfModalOpen(false)}
+        students={students}
+        classrooms={classrooms}
+        settings={settings}
+        initialClassFilter={effectiveClassFilter}
+      />
+
+      {studentForCardCustomization && onCustomizeStudentCard && (
+        <CardCustomizationModal
+          isOpen={Boolean(studentForCardCustomization)}
+          onClose={() => setStudentForCardCustomization(null)}
+          student={studentForCardCustomization}
+          students={students}
+          settings={settings}
+          onSaveCustomization={onCustomizeStudentCard}
         />
       )}
     </div>

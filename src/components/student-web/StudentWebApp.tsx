@@ -39,6 +39,8 @@ import {
   RotateCcw,
   Printer,
   Scissors,
+  Gamepad2,
+  Palette,
 } from 'lucide-react';
 import {
   Student,
@@ -53,6 +55,7 @@ import {
   ContractClaim,
   StoreRedemptionAllocation,
   P2PTransferRecord,
+  DrawingCategory,
 } from '../../types';
 import {
   getCreditTier,
@@ -70,6 +73,15 @@ import {
   formatStoreAllocationsSummary,
 } from '../StoreRedemptionConfigModal';
 import { StudentCardPrintModal } from '../StudentCardPrintModal';
+import { MonthlySalaryCountdown } from '../MonthlySalaryCountdown';
+import { LeaderboardAndShowcase } from '../LeaderboardAndShowcase';
+import { DrawingEventModal } from '../DrawingEventModal';
+import { UnoArenaView } from './UnoArenaView';
+import {
+  DRAWING_EVENT_REWARD,
+  getActiveDrawingEventCycle,
+  getAssignedDrawingCategory,
+} from '../../utils/studentFormatters';
 import {
   PRESET_BANK_AVATARS,
   compressImageFile,
@@ -89,7 +101,7 @@ interface StudentWebAppProps {
   onToggleTheme: () => void;
 }
 
-type StudentTab = 'wallet' | 'loans' | 'contracts' | 'store' | 'transfer' | 'profile';
+type StudentTab = 'wallet' | 'uno' | 'loans' | 'contracts' | 'store' | 'transfer' | 'profile';
 
 const SAVED_STUDENT_SESSION_KEY = 'esl_student_web_logged_in_id';
 
@@ -242,6 +254,146 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
     if (!currentStudent) return [];
     return (currentStudent.disclaimers || []).filter((d) => !d.acknowledgedAt);
   }, [currentStudent]);
+
+  // 15th-of-Month Drawing Time Event State & Handlers
+  const [isDrawingModalOpen, setIsDrawingModalOpen] = useState(false);
+  const autoShownDrawingCycleRef = useRef<string>('');
+
+  const drawingCycle = useMemo(
+    () => getActiveDrawingEventCycle(new Date(), settings),
+    [settings.drawingEventManualOpen, settings.drawingEventManualCycleId]
+  );
+
+  const assignedDrawingCategory: DrawingCategory = useMemo(() => {
+    if (!currentStudent) return 'Animal';
+    const locked = currentStudent.drawingPromptLocks?.[drawingCycle.cycleId]?.category;
+    if (locked) return locked;
+    return getAssignedDrawingCategory(currentStudent.id, drawingCycle.cycleId);
+  }, [currentStudent, drawingCycle.cycleId]);
+
+  const hasAcceptedDrawingChallenge = Boolean(
+    currentStudent?.drawingPromptLocks?.[drawingCycle.cycleId]?.acceptedAt
+  );
+
+  const hasSubmittedDrawingForCycle = useMemo(() => {
+    if (!currentStudent) return false;
+    if (currentStudent.drawingPromptLocks?.[drawingCycle.cycleId]?.submittedAt) return true;
+    return myPendingRequests.some(
+      (r) =>
+        r.type === 'drawing_submission' &&
+        r.drawingSubmissionData?.eventCycleId === drawingCycle.cycleId &&
+        r.status !== 'rejected'
+    );
+  }, [currentStudent, drawingCycle.cycleId, myPendingRequests]);
+
+  // Auto-open Drawing Time modal when student enters on the 15th (or when manually opened by Teacher)
+  useEffect(() => {
+    if (!currentStudent) return;
+    const key = `${currentStudent.id}::${drawingCycle.cycleId}`;
+    if (
+      drawingCycle.isActive &&
+      !hasSubmittedDrawingForCycle &&
+      autoShownDrawingCycleRef.current !== key
+    ) {
+      autoShownDrawingCycleRef.current = key;
+      setIsDrawingModalOpen(true);
+    }
+  }, [currentStudent?.id, drawingCycle.isActive, drawingCycle.cycleId, hasSubmittedDrawingForCycle]);
+
+  const handleAcceptDrawingChallenge = async (category: DrawingCategory) => {
+    if (!currentStudent) return;
+    const res = await dispatchStudentAction(
+      {
+        id: `draw_lock_${currentStudent.id}_${drawingCycle.cycleId}`,
+        type: 'LOCK_DRAWING_PROMPT',
+        studentId: currentStudent.id,
+        eventCycleId: drawingCycle.cycleId,
+        category,
+        createdAt: new Date().toISOString(),
+      },
+      cloudState
+    );
+    if (res.updatedState) {
+      setCloudState(res.updatedState);
+    }
+  };
+
+  const handleSubmitDrawingEvent = async (data: {
+    category: DrawingCategory;
+    photoDataUrl: string;
+    studentNotes?: string;
+  }) => {
+    if (!currentStudent) return;
+    const nowIso = new Date().toISOString();
+    const req: PendingStudentRequest = {
+      id: `req_draw_${currentStudent.id}_${Date.now()}`,
+      type: 'drawing_submission',
+      studentId: currentStudent.id,
+      studentName: currentStudent.name,
+      classId: currentStudent.classId,
+      className: currentStudent.className,
+      createdAt: nowIso,
+      status: 'pending',
+      reservedAmount: 0,
+      drawingSubmissionData: {
+        eventCycleId: drawingCycle.cycleId,
+        category: data.category,
+        rewardAmount: DRAWING_EVENT_REWARD,
+        drawingPhotoDataUrl: data.photoDataUrl,
+        studentNotes: data.studentNotes,
+      },
+    };
+
+    const res = await dispatchStudentAction(
+      {
+        id: `act_${req.id}`,
+        type: 'SUBMIT_REQUEST',
+        request: req,
+        createdAt: nowIso,
+      },
+      cloudState
+    );
+    if (res.updatedState) {
+      setCloudState(res.updatedState);
+    }
+    triggerToast(
+      'success',
+      'Drawing Submitted! 🎨',
+      `Your "${data.category}" drawing was sent to your Teacher for E$${DRAWING_EVENT_REWARD.toLocaleString()} approval!`
+    );
+  };
+
+  const handleUnoMatchOutcome = async (outcome: {
+    matchId: string;
+    mode: 'ranked' | 'custom';
+    won: boolean;
+    rewardEarned: number;
+  }) => {
+    if (!currentStudent) return;
+    const res = await dispatchStudentAction(
+      {
+        id: `uno_${outcome.matchId}_${currentStudent.id}`,
+        type: 'UNO_MATCH_RESULT',
+        matchId: outcome.matchId,
+        mode: outcome.mode,
+        studentId: currentStudent.id,
+        won: outcome.won,
+        rewardEarned: outcome.rewardEarned,
+        createdAt: new Date().toISOString(),
+      },
+      cloudState
+    );
+    if (res.updatedState) {
+      setCloudState(res.updatedState);
+    }
+    if (outcome.won && outcome.rewardEarned > 0) {
+      triggerToast(
+        'success',
+        'UNO Victory Credited! 🏆',
+        `+E$${outcome.rewardEarned} added to your wallet!`
+      );
+    }
+  };
 
   // ------------------------------------------------------------------
   // 1. LOGIN & LOGOUT HANDLERS
@@ -1498,6 +1650,7 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
         <div className="hidden md:flex items-center gap-1.5 glass-panel p-1.5 rounded-2xl specular-edge">
           {[
             { id: 'wallet', label: 'My Wallet & Card', icon: CreditCard },
+            { id: 'uno', label: 'UNO Arena', icon: Gamepad2 },
             {
               id: 'loans',
               label: activeLoan ? 'Pay Active Loan' : 'Open Loan',
@@ -1552,6 +1705,36 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
         {/* ============================================================== */}
         {activeTab === 'wallet' && (
           <div className="space-y-6">
+            {/* 15th-of-Month Drawing Time Event Banner (if active & not yet submitted) */}
+            {drawingCycle.isActive && !hasSubmittedDrawingForCycle && (
+              <div className="glass-panel rounded-3xl p-4 sm:p-5 border-2 border-fuchsia-400/55 specular-edge shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-gradient-to-r from-fuchsia-500/15 via-amber-500/10 to-cyan-500/15">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-11 h-11 rounded-2xl bg-fuchsia-500/25 border border-fuchsia-400/50 flex items-center justify-center text-fuchsia-300 shrink-0">
+                    <Palette className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-mono uppercase tracking-widest text-fuchsia-300 font-bold block">
+                      15th-of-the-Month Drawing Time Event!
+                    </span>
+                    <h3 className="text-sm sm:text-base font-headline font-extrabold text-on-surface">
+                      Draw &ldquo;{assignedDrawingCategory}&rdquo; Today to Earn +E$
+                      {DRAWING_EVENT_REWARD.toLocaleString()}!
+                    </h3>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsDrawingModalOpen(true)}
+                  className="liquid-button-primary px-5 py-2.5 rounded-xl text-xs font-headline font-extrabold flex items-center justify-center gap-2 shrink-0 cursor-pointer"
+                >
+                  <Palette className="w-4 h-4" />
+                  <span>
+                    {hasAcceptedDrawingChallenge ? 'Upload My Drawing' : 'Open Drawing Challenge'}
+                  </span>
+                </button>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
               {/* Left 5 cols: 3D SmartPass Card */}
               <div className="lg:col-span-5 glass-panel rounded-3xl p-5 sm:p-6 specular-edge space-y-3">
@@ -1613,7 +1796,18 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
                   </div>
 
                   {/* Quick Navigation Actions */}
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('uno')}
+                      className="glass-well hover:border-amber-400/60 p-3 rounded-2xl flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer border border-amber-400/30 bg-amber-500/5"
+                    >
+                      <Gamepad2 className="w-5 h-5 text-amber-300" />
+                      <span className="text-xs font-headline font-bold text-on-surface">
+                        UNO Arena
+                      </span>
+                    </button>
+
                     <button
                       type="button"
                       onClick={() => setActiveTab('loans')}
@@ -1719,6 +1913,8 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
                                   `Store Order (${req.storePurchaseData?.items.length} items): E$${req.storePurchaseData?.totalPrice}`}
                                 {req.type === 'p2p_transfer' &&
                                   `Send E$${req.transferData?.amount} to ${req.transferData?.recipientName}`}
+                                {req.type === 'drawing_submission' &&
+                                  `Drawing Time ("${req.drawingSubmissionData?.category}"): +E$${req.drawingSubmissionData?.rewardAmount?.toLocaleString()}`}
                               </span>
                             </div>
                             {req.type === 'store_purchase' &&
@@ -1759,6 +1955,16 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
                 )}
               </div>
             </div>
+
+            {/* End-of-Month Salary Countdown */}
+            <MonthlySalaryCountdown student={currentStudent} settings={settings} />
+
+            {/* Global Top-4 Richest Leaderboard + Best 2 Monthly Drawings Showcase */}
+            <LeaderboardAndShowcase
+              students={students}
+              featuredDrawings={settings.featuredDrawings}
+              highlightStudentId={currentStudent.id}
+            />
 
             {/* Recent Account Ledger & Statement History */}
             <div className="glass-panel rounded-3xl p-6 specular-edge space-y-4">
@@ -3220,16 +3426,28 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
             </div>
           </div>
         )}
+
+        {/* ============================================================== */}
+        {/* TAB: MULTIPLAYER UNO ARENA (RANKED & CUSTOM ROOMS)             */}
+        {/* ============================================================== */}
+        {activeTab === 'uno' && (
+          <UnoArenaView
+            student={currentStudent}
+            settings={settings}
+            onRecordMatchOutcome={handleUnoMatchOutcome}
+          />
+        )}
       </main>
 
       {/* MOBILE BOTTOM NAVIGATION DOCK */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 glass-panel border-t border-outline-variant/25 px-1 py-1.5 flex items-center justify-around">
         {[
           { id: 'wallet', label: 'Wallet', icon: CreditCard },
+          { id: 'uno', label: 'UNO', icon: Gamepad2 },
           { id: 'loans', label: 'Loans', icon: BookOpen },
           { id: 'contracts', label: 'Contracts', icon: ScrollText },
           { id: 'store', label: 'Store', icon: ShoppingBag },
-          { id: 'transfer', label: 'Gift Card', icon: Gift },
+          { id: 'transfer', label: 'Gift', icon: Gift },
           { id: 'profile', label: 'Profile', icon: User },
         ].map((tab) => {
           const Icon = tab.icon;
@@ -3256,6 +3474,20 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
           onClose={() => setIsPrintCardModalOpen(false)}
           student={currentStudent}
           settings={settings}
+        />
+      )}
+
+      {/* 15th-of-Month Drawing Time Event Modal */}
+      {currentStudent && (
+        <DrawingEventModal
+          isOpen={isDrawingModalOpen}
+          onClose={() => setIsDrawingModalOpen(false)}
+          student={currentStudent}
+          eventCycleId={drawingCycle.cycleId}
+          assignedCategory={assignedDrawingCategory}
+          hasAcceptedChallenge={hasAcceptedDrawingChallenge}
+          onAcceptChallenge={handleAcceptDrawingChallenge}
+          onSubmitDrawing={handleSubmitDrawingEvent}
         />
       )}
     </div>

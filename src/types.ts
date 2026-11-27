@@ -121,12 +121,80 @@ export interface LoanRepaymentRequirement {
   totalCreditValue: number; // requiredCount * unitValue
 }
 
+export type CardDesignTheme =
+  | 'emerald'
+  | 'gold'
+  | 'sapphire'
+  | 'obsidian'
+  | 'ruby'
+  | 'amethyst'
+  | 'cyber'
+  | 'rose_quartz'
+  | 'arctic'
+  | 'solar'
+  | 'aurora'
+  | 'platinum_holo';
+
+export type CustomBadgeColor =
+  | 'gold'
+  | 'emerald'
+  | 'cyan'
+  | 'purple'
+  | 'rose'
+  | 'blue'
+  | 'orange'
+  | 'platinum';
+
+export interface StudentCustomBadge {
+  title: string;
+  icon: string;
+  color: CustomBadgeColor;
+  reason?: string;
+  grantedAt?: string;
+}
+
+export type UnoGemId =
+  | 'unranked'
+  | 'bronze'
+  | 'iron'
+  | 'platinum'
+  | 'gold'
+  | 'silver'
+  | 'ruby'
+  | 'emerald'
+  | 'diamond';
+
+export interface UnoStats {
+  rankedNetWins: number;
+  totalRankedWins: number;
+  totalRankedLosses: number;
+  customRoundsWon: number;
+  processedMatchIds?: string[];
+  lastPlayedAt?: string;
+}
+
+export type DrawingCategory = 'Animal' | 'Landscape' | 'Emotion';
+
+export interface FeaturedDrawingWinner {
+  id: string;
+  studentId: string;
+  studentName: string;
+  displayShortName?: string;
+  className?: string;
+  category: DrawingCategory;
+  photoDataUrl: string;
+  approvedAt: string;
+  expiresAt: string;
+  teacherNote?: string;
+}
+
 export type PendingRequestType =
   | 'loan_request'
   | 'loan_payment'
   | 'store_purchase'
   | 'p2p_transfer'
-  | 'contract_submission';
+  | 'contract_submission'
+  | 'drawing_submission';
 
 export interface PendingStudentRequest {
   id: string;
@@ -193,6 +261,15 @@ export interface PendingStudentRequest {
     notebookPhotoDataUrl: string;
     studentNotes?: string;
   };
+
+  drawingSubmissionData?: {
+    eventCycleId: string;
+    category: DrawingCategory;
+    rewardAmount: number;
+    drawingPhotoDataUrl: string;
+    studentNotes?: string;
+    isFeaturedWinner?: boolean;
+  };
 }
 
 export interface Loan {
@@ -234,7 +311,7 @@ export interface Student {
   cardNumber: string;
   expiryDate: string;
   cvv: string;
-  cardDesignTheme: 'emerald' | 'gold' | 'sapphire' | 'obsidian' | 'ruby';
+  cardDesignTheme: CardDesignTheme;
   
   // Balances & Limits
   startingBalance: number; // $150
@@ -289,6 +366,19 @@ export interface Student {
   // Custom Salary & Wage Raises
   customSalaryAmount?: number; // Custom salary amount overriding the default paymentFrequency rate
   salaryRaisesHistory?: SalaryRaiseRecord[];
+
+  // Custom Card Badge, Leaderboard Display & UNO Ranked Stats
+  customCardBadge?: StudentCustomBadge | null;
+  leaderboardDisplayName?: string;
+  unoStats?: UnoStats;
+  drawingPromptLocks?: Record<
+    string,
+    {
+      category: DrawingCategory;
+      acceptedAt?: string;
+      submittedAt?: string;
+    }
+  >;
 }
 
 export interface SalaryRaiseRecord {
@@ -403,6 +493,10 @@ export interface TeacherSettings {
   allowCrossClassTransfers?: boolean;
   cloudDatabaseUrl?: string;
   cloudSupabaseKey?: string;
+  unoArenaOpen?: boolean;
+  drawingEventManualOpen?: boolean;
+  drawingEventManualCycleId?: string;
+  featuredDrawings?: FeaturedDrawingWinner[];
 }
 
 export interface CreditTier {

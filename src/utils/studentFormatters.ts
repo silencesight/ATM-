@@ -1,0 +1,462 @@
+import {
+  CardDesignTheme,
+  CustomBadgeColor,
+  DrawingCategory,
+  FeaturedDrawingWinner,
+  Student,
+  StudentCustomBadge,
+  TeacherSettings,
+  UnoGemId,
+} from '../types';
+
+function toTitleCaseWord(word: string): string {
+  if (!word) return '';
+  return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+}
+
+/**
+ * Smart Latin-American & ESL Roster Name Formatter -> "FirstName L."
+ * - 2 words ("Matias Quilumba") -> "Matias Q."
+ * - 4+ words ("BURKHARDT MOROCHO MICHAEL ANDREAS") -> "Michael B."
+ * - 3 words ALL-CAPS school roster ("QUIROZ VEGA ANA") -> "Ana Q."
+ * - 3 words mixed-case ("Jose Emilia Chamorro") -> "Jose C."
+ */
+export function formatLeaderboardShortName(student: Pick<Student, 'name' | 'leaderboardDisplayName'>): string {
+  if (student.leaderboardDisplayName && student.leaderboardDisplayName.trim().length > 0) {
+    return student.leaderboardDisplayName.trim();
+  }
+
+  const raw = (student.name || '').trim().replace(/\s+/g, ' ');
+  if (!raw) return 'Student';
+
+  const words = raw.split(' ').filter(Boolean);
+  if (words.length === 1) {
+    return toTitleCaseWord(words[0]);
+  }
+
+  if (words.length === 2) {
+    const first = toTitleCaseWord(words[0]);
+    const lastInitial = words[1].charAt(0).toUpperCase();
+    return `${first} ${lastInitial}.`;
+  }
+
+  if (words.length === 3) {
+    const isAllCaps = raw === raw.toUpperCase() && /[A-ZÁÉÍÓÚÑ]/.test(raw);
+    if (isAllCaps) {
+      // Official school list order: SURNAME1 SURNAME2 FIRSTNAME
+      const first = toTitleCaseWord(words[2]);
+      const lastInitial = words[0].charAt(0).toUpperCase();
+      return `${first} ${lastInitial}.`;
+    }
+    // Mixed case: First1 First2 Surname
+    const first = toTitleCaseWord(words[0]);
+    const lastInitial = words[2].charAt(0).toUpperCase();
+    return `${first} ${lastInitial}.`;
+  }
+
+  // 4+ words (e.g. BURKHARDT MOROCHO MICHAEL ANDREAS): SURNAME1 SURNAME2 FIRST1 FIRST2
+  const first = toTitleCaseWord(words[2]);
+  const lastInitial = words[0].charAt(0).toUpperCase();
+  return `${first} ${lastInitial}.`;
+}
+
+export interface UnoGemTierConfig {
+  id: UnoGemId;
+  name: string;
+  shortLabel: string;
+  minWins: number;
+  matchReward: number;
+  gemColor: string;
+  badgeClasses: string;
+  glowShadow: string;
+  gradientFromTo: string;
+}
+
+/**
+ * Exact Gem Rank Order & Match Rewards requested by Teacher:
+ * Unranked (0-4): E$100
+ * Bronze Gem (5): E$100
+ * Iron Gem (10): E$125
+ * Platinum Gem (15): E$150
+ * Gold Gem (20): E$200
+ * Silver Gem (40): E$250
+ * Ruby Gem (60): E$300
+ * Emerald Gem (80): E$350
+ * Diamond Gem (100): E$450
+ */
+export const UNO_GEM_TIERS: UnoGemTierConfig[] = [
+  {
+    id: 'unranked',
+    name: 'Challenger',
+    shortLabel: 'Unranked',
+    minWins: 0,
+    matchReward: 100,
+    gemColor: '#94a3b8',
+    badgeClasses: 'bg-slate-800/80 text-slate-300 border-slate-600/60',
+    glowShadow: 'none',
+    gradientFromTo: 'from-slate-600 to-slate-800',
+  },
+  {
+    id: 'bronze',
+    name: 'Bronze Gem',
+    shortLabel: 'Bronze',
+    minWins: 5,
+    matchReward: 100,
+    gemColor: '#d97706',
+    badgeClasses: 'bg-amber-950/85 text-amber-300 border-amber-500/60',
+    glowShadow: '0 0 12px rgba(217,119,6,0.35)',
+    gradientFromTo: 'from-amber-600 to-orange-900',
+  },
+  {
+    id: 'iron',
+    name: 'Iron Gem',
+    shortLabel: 'Iron',
+    minWins: 10,
+    matchReward: 125,
+    gemColor: '#cbd5e1',
+    badgeClasses: 'bg-zinc-800/90 text-zinc-200 border-zinc-400/60',
+    glowShadow: '0 0 12px rgba(203,213,225,0.35)',
+    gradientFromTo: 'from-zinc-400 to-slate-700',
+  },
+  {
+    id: 'platinum',
+    name: 'Platinum Gem',
+    shortLabel: 'Platinum',
+    minWins: 15,
+    matchReward: 150,
+    gemColor: '#38bdf8',
+    badgeClasses: 'bg-sky-950/85 text-sky-200 border-sky-400/65',
+    glowShadow: '0 0 14px rgba(56,189,248,0.4)',
+    gradientFromTo: 'from-sky-300 to-cyan-700',
+  },
+  {
+    id: 'gold',
+    name: 'Gold Gem',
+    shortLabel: 'Gold',
+    minWins: 20,
+    matchReward: 200,
+    gemColor: '#facc15',
+    badgeClasses: 'bg-yellow-950/85 text-yellow-200 border-yellow-400/70',
+    glowShadow: '0 0 15px rgba(250,204,21,0.45)',
+    gradientFromTo: 'from-yellow-300 to-amber-600',
+  },
+  {
+    id: 'silver',
+    name: 'Silver Gem',
+    shortLabel: 'Silver',
+    minWins: 40,
+    matchReward: 250,
+    gemColor: '#e2e8f0',
+    badgeClasses: 'bg-slate-800/90 text-white border-indigo-200/75',
+    glowShadow: '0 0 16px rgba(226,232,240,0.5)',
+    gradientFromTo: 'from-white via-slate-200 to-indigo-400',
+  },
+  {
+    id: 'ruby',
+    name: 'Ruby Gem',
+    shortLabel: 'Ruby',
+    minWins: 60,
+    matchReward: 300,
+    gemColor: '#fb7185',
+    badgeClasses: 'bg-rose-950/90 text-rose-200 border-rose-400/75',
+    glowShadow: '0 0 16px rgba(251,113,133,0.5)',
+    gradientFromTo: 'from-rose-400 to-red-800',
+  },
+  {
+    id: 'emerald',
+    name: 'Emerald Gem',
+    shortLabel: 'Emerald',
+    minWins: 80,
+    matchReward: 350,
+    gemColor: '#34d399',
+    badgeClasses: 'bg-emerald-950/90 text-emerald-200 border-emerald-400/75',
+    glowShadow: '0 0 18px rgba(52,211,153,0.55)',
+    gradientFromTo: 'from-emerald-300 to-teal-700',
+  },
+  {
+    id: 'diamond',
+    name: 'Diamond Gem',
+    shortLabel: 'Diamond',
+    minWins: 100,
+    matchReward: 450,
+    gemColor: '#67e8f9',
+    badgeClasses: 'bg-cyan-950/90 text-cyan-100 border-cyan-300/85',
+    glowShadow: '0 0 22px rgba(103,232,249,0.7)',
+    gradientFromTo: 'from-cyan-200 via-sky-400 to-fuchsia-500',
+  },
+];
+
+export function getUnoGemTier(netWins: number = 0): UnoGemTierConfig {
+  const safeWins = Math.max(0, Math.floor(netWins));
+  let matched = UNO_GEM_TIERS[0];
+  for (const tier of UNO_GEM_TIERS) {
+    if (safeWins >= tier.minWins) {
+      matched = tier;
+    }
+  }
+  return matched;
+}
+
+export function getNextUnoGemTier(netWins: number = 0): UnoGemTierConfig | null {
+  const safeWins = Math.max(0, Math.floor(netWins));
+  for (const tier of UNO_GEM_TIERS) {
+    if (tier.minWins > safeWins) {
+      return tier;
+    }
+  }
+  return null;
+}
+
+export const CARD_DESIGN_THEMES: Record<
+  CardDesignTheme,
+  {
+    label: string;
+    swatch: string;
+    holoGradient: string;
+    orbGlow: string;
+  }
+> = {
+  sapphire: {
+    label: 'Sapphire Reserve',
+    swatch: 'bg-gradient-to-br from-sky-600 to-indigo-900',
+    holoGradient: 'from-[#005577] via-[#1b225e] to-[#0b0e17] border-[#00f0ff]/45 shadow-[#00f0ff]/20',
+    orbGlow: 'rgba(0,240,255,0.6)',
+  },
+  emerald: {
+    label: 'Emerald Mint',
+    swatch: 'bg-gradient-to-br from-emerald-500 to-teal-900',
+    holoGradient: 'from-[#005e43] via-[#0b3831] to-[#0b0e17] border-[#65f2b5]/45 shadow-[#65f2b5]/20',
+    orbGlow: 'rgba(101,242,181,0.6)',
+  },
+  gold: {
+    label: 'Imperial Gold',
+    swatch: 'bg-gradient-to-br from-amber-400 to-yellow-900',
+    holoGradient: 'from-[#6b440a] via-[#2c1d09] to-[#0b0e17] border-amber-400/55 shadow-amber-500/25',
+    orbGlow: 'rgba(251,191,36,0.6)',
+  },
+  ruby: {
+    label: 'Ruby Crimson',
+    swatch: 'bg-gradient-to-br from-rose-500 to-red-950',
+    holoGradient: 'from-[#6e1227] via-[#360d1c] to-[#0b0e17] border-rose-400/50 shadow-rose-500/25',
+    orbGlow: 'rgba(251,113,133,0.6)',
+  },
+  obsidian: {
+    label: 'Obsidian Noir',
+    swatch: 'bg-gradient-to-br from-slate-700 to-black',
+    holoGradient: 'from-[#1f2433] via-[#121521] to-[#07090f] border-white/25 shadow-black/50',
+    orbGlow: 'rgba(148,163,184,0.45)',
+  },
+  amethyst: {
+    label: 'Cosmic Amethyst',
+    swatch: 'bg-gradient-to-br from-purple-500 to-fuchsia-950',
+    holoGradient: 'from-[#4c1d95] via-[#2e1065] to-[#090514] border-purple-400/55 shadow-purple-500/25',
+    orbGlow: 'rgba(192,132,252,0.65)',
+  },
+  cyber: {
+    label: 'Cyber Neon',
+    swatch: 'bg-gradient-to-br from-cyan-400 via-fuchsia-600 to-slate-950',
+    holoGradient: 'from-[#0891b2] via-[#701a75] to-[#090d16] border-cyan-300/65 shadow-fuchsia-500/25',
+    orbGlow: 'rgba(232,121,249,0.65)',
+  },
+  rose_quartz: {
+    label: 'Rose Quartz',
+    swatch: 'bg-gradient-to-br from-pink-400 to-rose-900',
+    holoGradient: 'from-[#9d174d] via-[#4c0519] to-[#120610] border-pink-300/55 shadow-pink-500/25',
+    orbGlow: 'rgba(244,114,182,0.6)',
+  },
+  arctic: {
+    label: 'Arctic Diamond',
+    swatch: 'bg-gradient-to-br from-cyan-200 via-sky-500 to-slate-900',
+    holoGradient: 'from-[#0284c7] via-[#0c4a6e] to-[#081426] border-cyan-200/70 shadow-cyan-400/30',
+    orbGlow: 'rgba(165,243,252,0.75)',
+  },
+  solar: {
+    label: 'Solar Flare',
+    swatch: 'bg-gradient-to-br from-orange-500 via-red-600 to-stone-950',
+    holoGradient: 'from-[#9a3412] via-[#450a0a] to-[#0c0a09] border-orange-400/60 shadow-orange-500/25',
+    orbGlow: 'rgba(251,146,60,0.65)',
+  },
+  aurora: {
+    label: 'Aurora Borealis',
+    swatch: 'bg-gradient-to-br from-emerald-400 via-cyan-600 to-indigo-950',
+    holoGradient: 'from-[#047857] via-[#1e3a8a] to-[#1e1b4b] border-emerald-300/60 shadow-cyan-500/25',
+    orbGlow: 'rgba(52,211,153,0.65)',
+  },
+  platinum_holo: {
+    label: 'Liquid Platinum',
+    swatch: 'bg-gradient-to-br from-slate-300 via-indigo-400 to-slate-900',
+    holoGradient: 'from-[#334155] via-[#1e293b] to-[#020617] border-slate-200/65 shadow-indigo-300/25',
+    orbGlow: 'rgba(226,232,240,0.7)',
+  },
+};
+
+export const CUSTOM_BADGE_COLOR_STYLES: Record<
+  CustomBadgeColor,
+  {
+    label: string;
+    pillClass: string;
+    dotColor: string;
+  }
+> = {
+  gold: {
+    label: 'Royal Gold',
+    pillClass: 'bg-amber-500/20 text-amber-200 border-amber-400/60 shadow-[0_0_12px_rgba(251,191,36,0.28)]',
+    dotColor: '#fbbf24',
+  },
+  emerald: {
+    label: 'Emerald Star',
+    pillClass: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/60 shadow-[0_0_12px_rgba(52,211,153,0.28)]',
+    dotColor: '#34d399',
+  },
+  cyan: {
+    label: 'Electric Cyan',
+    pillClass: 'bg-cyan-500/20 text-cyan-100 border-cyan-300/65 shadow-[0_0_12px_rgba(34,211,238,0.28)]',
+    dotColor: '#22d3ee',
+  },
+  purple: {
+    label: 'Mythic Purple',
+    pillClass: 'bg-purple-500/20 text-purple-200 border-purple-400/60 shadow-[0_0_12px_rgba(192,132,252,0.28)]',
+    dotColor: '#c084fc',
+  },
+  rose: {
+    label: 'Crimson Rose',
+    pillClass: 'bg-rose-500/20 text-rose-200 border-rose-400/60 shadow-[0_0_12px_rgba(251,113,133,0.28)]',
+    dotColor: '#fb7185',
+  },
+  blue: {
+    label: 'Sapphire Pro',
+    pillClass: 'bg-blue-500/20 text-blue-200 border-blue-400/60 shadow-[0_0_12px_rgba(96,165,250,0.28)]',
+    dotColor: '#60a5fa',
+  },
+  orange: {
+    label: 'Blaze Orange',
+    pillClass: 'bg-orange-500/20 text-orange-200 border-orange-400/60 shadow-[0_0_12px_rgba(251,146,60,0.28)]',
+    dotColor: '#fb923c',
+  },
+  platinum: {
+    label: 'Diamond Ice',
+    pillClass: 'bg-slate-200/20 text-white border-white/60 shadow-[0_0_14px_rgba(255,255,255,0.3)]',
+    dotColor: '#f8fafc',
+  },
+};
+
+export const PRESET_PERFORMANCE_BADGES: StudentCustomBadge[] = [
+  { title: 'STAR SPEAKER', icon: '🌟', color: 'gold', reason: 'Outstanding English speaking participation' },
+  { title: 'HONOR ROLL', icon: '👑', color: 'purple', reason: 'Top academic excellence in class' },
+  { title: 'HOMEWORK STREAK', icon: '🔥', color: 'orange', reason: 'Consistent punctual homework completion' },
+  { title: 'VOCAB MASTER', icon: '💎', color: 'cyan', reason: 'Exceptional vocabulary & phrasal verb mastery' },
+  { title: 'TOP DEBATER', icon: '🏆', color: 'emerald', reason: 'Fluent persuasion and classroom leadership' },
+  { title: 'FAST IMPROVER', icon: '🚀', color: 'blue', reason: 'Remarkable progress and dedication' },
+  { title: 'CREATIVE GENIUS', icon: '🎨', color: 'rose', reason: 'Creative presentation & notebook artistry' },
+  { title: 'VIP EXEMPLAR', icon: '⚡', color: 'platinum', reason: 'Model student behavior & zero late loans' },
+];
+
+/**
+ * End-of-Month Salary Countdown Calculator
+ */
+export function getEndOfMonthCountdown(now: Date = new Date()) {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  // Last day of current month at 23:59:59.999
+  const endOfMonth = new Date(year, month + 1, 0, 23, 59, 59, 999);
+  const lastDayNumber = endOfMonth.getDate();
+  const isLastDayOfMonth = now.getDate() === lastDayNumber;
+
+  const diffMs = Math.max(0, endOfMonth.getTime() - now.getTime());
+  const totalSeconds = Math.floor(diffMs / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const monthName = endOfMonth.toLocaleDateString('en-US', { month: 'short' });
+  const targetDateLabel = `${monthName} ${lastDayNumber}, ${year}`;
+  const monthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
+
+  return {
+    days,
+    hours,
+    minutes,
+    seconds,
+    isLastDayOfMonth,
+    targetDateLabel,
+    monthKey,
+  };
+}
+
+export function isSalaryPaidInCurrentMonth(student: Student, now: Date = new Date()): boolean {
+  if (!student.lastSalaryPaidAt) return false;
+  const paidDate = new Date(student.lastSalaryPaidAt);
+  if (Number.isNaN(paidDate.getTime())) return false;
+  return (
+    paidDate.getFullYear() === now.getFullYear() &&
+    paidDate.getMonth() === now.getMonth()
+  );
+}
+
+export const DRAWING_CATEGORIES: DrawingCategory[] = ['Animal', 'Landscape', 'Emotion'];
+export const DRAWING_EVENT_REWARD = 3000;
+export const FEATURED_DRAWING_DURATION_MS = 2 * 24 * 60 * 60 * 1000; // 48 hours (2 days)
+
+export function getActiveDrawingEventCycle(
+  now: Date = new Date(),
+  settings?: TeacherSettings
+): { isActive: boolean; cycleId: string; isScheduled15th: boolean } {
+  const is15th = now.getDate() === 15;
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+
+  if (is15th) {
+    return {
+      isActive: true,
+      cycleId: `draw-${year}-${month}-15`,
+      isScheduled15th: true,
+    };
+  }
+
+  if (settings?.drawingEventManualOpen) {
+    const manualId =
+      settings.drawingEventManualCycleId ||
+      `draw-manual-${year}-${month}-${String(now.getDate()).padStart(2, '0')}`;
+    return {
+      isActive: true,
+      cycleId: manualId,
+      isScheduled15th: false,
+    };
+  }
+
+  return {
+    isActive: false,
+    cycleId: `draw-${year}-${month}-15`,
+    isScheduled15th: false,
+  };
+}
+
+/**
+ * Deterministic category roll per (studentId + cycleId) so refreshing the page
+ * never lets a student re-roll a different word.
+ */
+export function getAssignedDrawingCategory(studentId: string, cycleId: string): DrawingCategory {
+  const seed = `${studentId}::${cycleId}`;
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i++) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const idx = Math.abs(hash) % DRAWING_CATEGORIES.length;
+  return DRAWING_CATEGORIES[idx];
+}
+
+export function getActiveFeaturedDrawings(
+  featuredDrawings?: FeaturedDrawingWinner[],
+  nowMs: number = Date.now()
+): FeaturedDrawingWinner[] {
+  if (!Array.isArray(featuredDrawings)) return [];
+  return featuredDrawings
+    .filter((fd) => {
+      if (!fd || !fd.photoDataUrl || !fd.expiresAt) return false;
+      const exp = new Date(fd.expiresAt).getTime();
+      return !Number.isNaN(exp) && exp > nowMs;
+    })
+    .slice(0, 2);
+}

@@ -10,6 +10,7 @@ import {
   ContractClaim,
   P2PTransferRecord,
   BalanceDisclaimerNotice,
+  DrawingCategory,
 } from '../types';
 
 export interface CloudClassroomState {
@@ -96,6 +97,24 @@ export type StudentActionPayload =
       contractId: string;
       claimId: string;
       studentId: string;
+      createdAt: string;
+    }
+  | {
+      id: string;
+      type: 'LOCK_DRAWING_PROMPT';
+      studentId: string;
+      eventCycleId: string;
+      category: DrawingCategory;
+      createdAt: string;
+    }
+  | {
+      id: string;
+      type: 'UNO_MATCH_RESULT';
+      matchId: string;
+      mode: 'ranked' | 'custom';
+      studentId: string;
+      won: boolean;
+      rewardEarned: number;
       createdAt: string;
     };
 
@@ -332,7 +351,7 @@ export function saveConfiguredCloudDbUrl(
   return normalizedUrl;
 }
 
-function getSupabaseClient(dbUrl?: string, supabaseKey?: string): SupabaseClient | null {
+export function getSupabaseClient(dbUrl?: string, supabaseKey?: string): SupabaseClient | null {
   const url = normalizeSupabaseUrl(dbUrl || getConfiguredCloudDbUrl());
   const key = normalizeSupabaseKey(supabaseKey || getConfiguredSupabaseKey());
 
@@ -799,6 +818,110 @@ export function applyStudentActionToState(
     };
   }
 
+  if (action.type === 'LOCK_DRAWING_PROMPT') {
+    const updatedStudents = state.students.map((s) => {
+      if (s.id !== action.studentId) return s;
+      const existingLock = s.drawingPromptLocks?.[action.eventCycleId];
+      if (existingLock?.acceptedAt) return s;
+      return {
+        ...s,
+        drawingPromptLocks: {
+          ...(s.drawingPromptLocks || {}),
+          [action.eventCycleId]: {
+            category: action.category,
+            acceptedAt: action.createdAt || new Date().toISOString(),
+            submittedAt: existingLock?.submittedAt,
+          },
+        },
+      };
+    });
+    return {
+      ...state,
+      updatedAt: new Date().toISOString(),
+      students: updatedStudents,
+    };
+  }
+
+  if (action.type === 'UNO_MATCH_RESULT') {
+    const targetStudent = state.students.find((s) => s.id === action.studentId);
+    if (!targetStudent) return state;
+
+    const prevStats = targetStudent.unoStats || {
+      rankedNetWins: 0,
+      totalRankedWins: 0,
+      totalRankedLosses: 0,
+      customRoundsWon: 0,
+      processedMatchIds: [],
+    };
+
+    const dedupeKey = `${action.matchId}::${action.studentId}`;
+    if ((prevStats.processedMatchIds || []).includes(dedupeKey)) {
+      return state; // Already processed this match/round for this student
+    }
+
+    const rewardDelta = action.won ? Math.max(0, Math.floor(action.rewardEarned || 0)) : 0;
+    const nextRankedNetWins =
+      action.mode === 'ranked'
+        ? action.won
+          ? prevStats.rankedNetWins + 1
+          : Math.max(0, prevStats.rankedNetWins - 1)
+        : prevStats.rankedNetWins;
+
+    const nextProcessed = [dedupeKey, ...(prevStats.processedMatchIds || [])].slice(0, 120);
+    const nowIso = action.createdAt || new Date().toISOString();
+
+    const updatedStudents = state.students.map((s) => {
+      if (s.id !== action.studentId) return s;
+      const newBalance = s.currentBalance + rewardDelta;
+      const nextRewards =
+        rewardDelta > 0
+          ? [
+              {
+                id: `uno-rew-${action.matchId}-${s.id}`,
+                studentId: s.id,
+                studentName: s.name,
+                amount: rewardDelta,
+                reason:
+                  action.mode === 'ranked'
+                    ? `UNO Ranked Match Victory (+E$${rewardDelta})`
+                    : `UNO Custom Room Round Won (+E$${rewardDelta})`,
+                createdAt: nowIso,
+              },
+              ...(s.englishRewardsHistory || []),
+            ]
+          : s.englishRewardsHistory;
+
+      return {
+        ...s,
+        currentBalance: newBalance,
+        englishRewardsHistory: nextRewards,
+        unoStats: {
+          rankedNetWins: nextRankedNetWins,
+          totalRankedWins:
+            action.mode === 'ranked' && action.won
+              ? prevStats.totalRankedWins + 1
+              : prevStats.totalRankedWins,
+          totalRankedLosses:
+            action.mode === 'ranked' && !action.won
+              ? prevStats.totalRankedLosses + 1
+              : prevStats.totalRankedLosses,
+          customRoundsWon:
+            action.mode === 'custom' && action.won
+              ? prevStats.customRoundsWon + 1
+              : prevStats.customRoundsWon,
+          processedMatchIds: nextProcessed,
+          lastPlayedAt: nowIso,
+        },
+      };
+    });
+
+    return {
+      ...state,
+      updatedAt: new Date().toISOString(),
+      students: updatedStudents,
+    };
+  }
+
   return state;
 }
 
@@ -824,8 +947,23 @@ function formatSupabaseError(error: { code?: string; message?: string; details?:
  * Push full authoritative state from ATM 4.0 Teacher App to Supabase & Local BroadcastChannel.
  */
 export function sanitizeClassroomStateForStorage(state: CloudClassroomState): CloudClassroomState {
+  const nowMs = Date.now();
+  const activeFeaturedDrawings = Array.isArray(state.settings?.featuredDrawings)
+    ? state.settings.featuredDrawings.filter((fd) => {
+        if (!fd || !fd.photoDataUrl || !fd.expiresAt) return false;
+        const expMs = new Date(fd.expiresAt).getTime();
+        return !Number.isNaN(expMs) && expMs > nowMs;
+      })
+    : undefined;
+
   return {
     ...state,
+    settings: state.settings
+      ? {
+          ...state.settings,
+          featuredDrawings: activeFeaturedDrawings,
+        }
+      : state.settings,
     loans: (state.loans || []).map((l) => ({
       ...l,
       submissions: (l.submissions || []).map((s) =>
@@ -851,6 +989,9 @@ export function sanitizeClassroomStateForStorage(state: CloudClassroomState): Cl
             : undefined,
           contractSubmissionData: r.contractSubmissionData
             ? { ...r.contractSubmissionData, notebookPhotoDataUrl: '' }
+            : undefined,
+          drawingSubmissionData: r.drawingSubmissionData
+            ? { ...r.drawingSubmissionData, drawingPhotoDataUrl: '' }
             : undefined,
         };
       }
