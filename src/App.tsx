@@ -1107,6 +1107,80 @@ export default function App() {
           settings.cloudDatabaseUrl,
           settings.cloudSupabaseKey
         );
+      } else if (action.type === 'CHESS_MATCH_RESULT') {
+        const nowIso = action.createdAt || new Date().toISOString();
+        setStudents((prev) =>
+          prev.map((s) => {
+            if (s.id !== action.studentId) return s;
+            const prevStats = s.chessStats || {
+              rankedNetWins: 0,
+              totalRankedWins: 0,
+              totalRankedLosses: 0,
+              customRoundsWon: 0,
+              processedMatchIds: [],
+            };
+            const dedupeKey = `${action.matchId}::${action.studentId}`;
+            if ((prevStats.processedMatchIds || []).includes(dedupeKey)) {
+              return s;
+            }
+            const isDraw = Boolean(action.draw);
+            const rewardDelta =
+              !isDraw && action.won ? Math.max(0, Math.floor(action.rewardEarned || 0)) : 0;
+            const nextNetWins =
+              action.mode === 'ranked' && !isDraw
+                ? action.won
+                  ? prevStats.rankedNetWins + 1
+                  : Math.max(0, prevStats.rankedNetWins - 1)
+                : prevStats.rankedNetWins;
+
+            return {
+              ...s,
+              currentBalance: s.currentBalance + rewardDelta,
+              englishRewardsHistory:
+                rewardDelta > 0
+                  ? [
+                      {
+                        id: `chess-rew-${action.matchId}-${s.id}`,
+                        studentId: s.id,
+                        studentName: s.name,
+                        amount: rewardDelta,
+                        reason:
+                          action.mode === 'ranked'
+                            ? `Chess Ranked Match Victory (+E$${rewardDelta})`
+                            : `Chess Custom Room Round Won (+E$${rewardDelta})`,
+                        createdAt: nowIso,
+                      },
+                      ...(s.englishRewardsHistory || []),
+                    ]
+                  : s.englishRewardsHistory,
+              chessStats: {
+                rankedNetWins: nextNetWins,
+                totalRankedWins:
+                  action.mode === 'ranked' && !isDraw && action.won
+                    ? prevStats.totalRankedWins + 1
+                    : prevStats.totalRankedWins,
+                totalRankedLosses:
+                  action.mode === 'ranked' && !isDraw && !action.won
+                    ? prevStats.totalRankedLosses + 1
+                    : prevStats.totalRankedLosses,
+                customRoundsWon:
+                  action.mode === 'custom' && !isDraw && action.won
+                    ? prevStats.customRoundsWon + 1
+                    : prevStats.customRoundsWon,
+                processedMatchIds: [dedupeKey, ...(prevStats.processedMatchIds || [])].slice(
+                  0,
+                  120
+                ),
+                lastPlayedAt: nowIso,
+              },
+            };
+          })
+        );
+        removeCloudStudentAction(
+          action.id,
+          settings.cloudDatabaseUrl,
+          settings.cloudSupabaseKey
+        );
       } else if (action.type === 'CANCEL_REQUEST') {
         setPendingRequests((prev) => {
           const target = prev.find((r) => r.id === action.requestId && r.status === 'pending');

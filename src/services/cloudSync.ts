@@ -121,6 +121,17 @@ export type StudentActionPayload =
     }
   | {
       id: string;
+      type: 'CHESS_MATCH_RESULT';
+      matchId: string;
+      mode: 'ranked' | 'custom';
+      studentId: string;
+      won: boolean;
+      draw?: boolean;
+      rewardEarned: number;
+      createdAt: string;
+    }
+  | {
+      id: string;
       type: 'CARD_SALE_CREDIT';
       saleId: string;
       studentId: string;
@@ -945,6 +956,87 @@ export function applyStudentActionToState(
     };
   }
 
+  if (action.type === 'CHESS_MATCH_RESULT') {
+    const targetStudent = state.students.find((s) => s.id === action.studentId);
+    if (!targetStudent) return state;
+
+    const prevStats = targetStudent.chessStats || {
+      rankedNetWins: 0,
+      totalRankedWins: 0,
+      totalRankedLosses: 0,
+      customRoundsWon: 0,
+      processedMatchIds: [],
+    };
+
+    const dedupeKey = `${action.matchId}::${action.studentId}`;
+    if ((prevStats.processedMatchIds || []).includes(dedupeKey)) {
+      return state;
+    }
+
+    const isDraw = Boolean(action.draw);
+    const rewardDelta = !isDraw && action.won ? Math.max(0, Math.floor(action.rewardEarned || 0)) : 0;
+    const nextRankedNetWins =
+      action.mode === 'ranked' && !isDraw
+        ? action.won
+          ? prevStats.rankedNetWins + 1
+          : Math.max(0, prevStats.rankedNetWins - 1)
+        : prevStats.rankedNetWins;
+
+    const nextProcessed = [dedupeKey, ...(prevStats.processedMatchIds || [])].slice(0, 120);
+    const nowIso = action.createdAt || new Date().toISOString();
+
+    const updatedStudents = state.students.map((s) => {
+      if (s.id !== action.studentId) return s;
+      const newBalance = s.currentBalance + rewardDelta;
+      const nextRewards =
+        rewardDelta > 0
+          ? [
+              {
+                id: `chess-rew-${action.matchId}-${s.id}`,
+                studentId: s.id,
+                studentName: s.name,
+                amount: rewardDelta,
+                reason:
+                  action.mode === 'ranked'
+                    ? `Chess Ranked Match Victory (+E$${rewardDelta})`
+                    : `Chess Custom Room Round Won (+E$${rewardDelta})`,
+                createdAt: nowIso,
+              },
+              ...(s.englishRewardsHistory || []),
+            ]
+          : s.englishRewardsHistory;
+
+      return {
+        ...s,
+        currentBalance: newBalance,
+        englishRewardsHistory: nextRewards,
+        chessStats: {
+          rankedNetWins: nextRankedNetWins,
+          totalRankedWins:
+            action.mode === 'ranked' && !isDraw && action.won
+              ? prevStats.totalRankedWins + 1
+              : prevStats.totalRankedWins,
+          totalRankedLosses:
+            action.mode === 'ranked' && !isDraw && !action.won
+              ? prevStats.totalRankedLosses + 1
+              : prevStats.totalRankedLosses,
+          customRoundsWon:
+            action.mode === 'custom' && !isDraw && action.won
+              ? prevStats.customRoundsWon + 1
+              : prevStats.customRoundsWon,
+          processedMatchIds: nextProcessed,
+          lastPlayedAt: nowIso,
+        },
+      };
+    });
+
+    return {
+      ...state,
+      updatedAt: new Date().toISOString(),
+      students: updatedStudents,
+    };
+  }
+
   if (action.type === 'CARD_SALE_CREDIT') {
     const target = state.students.find((s) => s.id === action.studentId);
     if (!target) return state;
@@ -1462,7 +1554,11 @@ export async function dispatchStudentAction(
         // does read-merge-write on the shared state row, so one write can silently erase the
         // other (the winner's E$ prize vanished this way). Verify against the RAW stored row
         // and re-apply until this result is really persisted.
-        if (action.type === 'UNO_MATCH_RESULT' || action.type === 'CARD_SALE_CREDIT') {
+        if (
+          action.type === 'UNO_MATCH_RESULT' ||
+          action.type === 'CHESS_MATCH_RESULT' ||
+          action.type === 'CARD_SALE_CREDIT'
+        ) {
           let finalState = stateWithStamp;
           for (let attempt = 0; attempt < 5; attempt++) {
             await new Promise((r) => setTimeout(r, 450 + Math.floor(Math.random() * 550)));
@@ -1477,6 +1573,10 @@ export async function dispatchStudentAction(
             const isPersisted =
               action.type === 'UNO_MATCH_RESULT'
                 ? (me?.unoStats?.processedMatchIds || []).includes(
+                    `${action.matchId}::${action.studentId}`
+                  )
+                : action.type === 'CHESS_MATCH_RESULT'
+                ? (me?.chessStats?.processedMatchIds || []).includes(
                     `${action.matchId}::${action.studentId}`
                   )
                 : (me?.processedSaleIds || []).includes(action.saleId);

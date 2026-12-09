@@ -452,10 +452,11 @@ export interface Student {
   customSalaryAmount?: number; // Custom salary amount overriding the default paymentFrequency rate
   salaryRaisesHistory?: SalaryRaiseRecord[];
 
-  // Custom Card Badge, Leaderboard Display & UNO Ranked Stats
+  // Custom Card Badge, Leaderboard Display & UNO / Chess Ranked Stats
   customCardBadge?: StudentCustomBadge | null;
   leaderboardDisplayName?: string;
   unoStats?: UnoStats;
+  chessStats?: UnoStats;
   drawingPromptLocks?: Record<
     string,
     {
@@ -585,6 +586,7 @@ export interface TeacherSettings {
   cloudDatabaseUrl?: string;
   cloudSupabaseKey?: string;
   unoArenaOpen?: boolean;
+  chessArenaOpen?: boolean;
   drawingEventManualOpen?: boolean;
   drawingEventManualCycleId?: string;
   featuredDrawings?: FeaturedDrawingWinner[];

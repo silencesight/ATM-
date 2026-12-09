@@ -20,6 +20,7 @@ export const DEFAULT_TEACHER_SETTINGS: TeacherSettings = {
   cloudDatabaseUrl: 'https://fovucovcxlwutweyldai.supabase.co',
   cloudSupabaseKey: 'sb_publishable_b9Pd24FUbxxAdLb6YwXTsA_PkWFf8XS',
   unoArenaOpen: true,
+  chessArenaOpen: true,
   drawingEventManualOpen: false,
   featuredDrawings: [],
   cardsOpen: true,

@@ -431,52 +431,52 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
                                 </button>
                               )}
 
-                              {claim.status !== 'approved' && (
+                              {claim.status === 'pending_approval' && (
                                 <>
                                   <button
                                     type="button"
                                     onClick={() =>
                                       onApproveContractClaim(contract.id, claim.id)
                                     }
-                                    className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black flex items-center gap-1 shadow"
-                                    title="Approve & Pay Reward"
+                                    className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black flex items-center gap-1 shadow cursor-pointer"
+                                    title="Approve Photo & Pay Reward"
                                   >
-                                    <CheckCircle2 className="w-3.5 h-3.5" /> Approve
+                                    <CheckCircle2 className="w-3.5 h-3.5" /> Approve &amp; Pay
                                   </button>
-
-                                  {claim.status === 'pending_approval' && (
-                                    <button
-                                      type="button"
-                                      onClick={() =>
-                                        onRejectContractClaim(
-                                          contract.id,
-                                          claim.id,
-                                          'Please check notebook instructions and re-upload photo.',
-                                          false
-                                        )
-                                      }
-                                      className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 text-[11px] font-bold flex items-center gap-1"
-                                      title="Ask student to retry photo"
-                                    >
-                                      <XCircle className="w-3.5 h-3.5" /> Retry
-                                    </button>
-                                  )}
 
                                   <button
                                     type="button"
                                     onClick={() =>
-                                      onReleaseContractSpot(
+                                      onRejectContractClaim(
                                         contract.id,
                                         claim.id,
-                                        claim.studentId
+                                        'Please check notebook instructions and re-upload photo.',
+                                        false
                                       )
                                     }
-                                    className="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold flex items-center gap-1"
-                                    title="Release spot back to the wall"
+                                    className="px-2.5 py-1.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 text-rose-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                                    title="Ask student to retry photo"
                                   >
-                                    <RotateCcw className="w-3 h-3" /> Free Spot
+                                    <XCircle className="w-3.5 h-3.5" /> Retry
                                   </button>
                                 </>
+                              )}
+
+                              {claim.status !== 'approved' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onReleaseContractSpot(
+                                      contract.id,
+                                      claim.id,
+                                      claim.studentId
+                                    )
+                                  }
+                                  className="px-2 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
+                                  title="Release spot back to the wall"
+                                >
+                                  <RotateCcw className="w-3 h-3" /> Free Spot
+                                </button>
                               )}
                             </div>
                           </div>

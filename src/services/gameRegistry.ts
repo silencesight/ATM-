@@ -51,6 +51,32 @@ export const GAME_REGISTRY: RegisteredGameDefinition[] = [
       },
     },
   },
+  {
+    id: 'chess',
+    name: 'Chess Gem Arena',
+    subtitle: '1v1 Ranked Gem Ladder & Custom Matches',
+    description:
+      'Challenge classmates in real-time Chess! Climb the exact same Bronze-to-Diamond Gem ranks and earn E$100–E$450 per Ranked victory (or E$10/round in Custom Rooms).',
+    badgeText: 'LIVE 1V1 STRATEGY',
+    accentGradient: 'from-cyan-500/25 via-indigo-500/15 to-emerald-500/20',
+    enabled: true,
+    modes: {
+      ranked: {
+        id: 'ranked',
+        label: 'Ranked Gem 1v1 (2P)',
+        dailyPlayLimit: null,
+        grantsCardPackOnWin: false,
+        packCardCount: 0,
+      },
+      custom: {
+        id: 'custom',
+        label: 'Custom Chess Room (2P)',
+        dailyPlayLimit: null,
+        grantsCardPackOnWin: false,
+        packCardCount: 0,
+      },
+    },
+  },
 ];
 
 export function getRegisteredGame(gameId: string): RegisteredGameDefinition | undefined {

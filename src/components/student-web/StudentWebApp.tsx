@@ -41,6 +41,7 @@ import {
   Scissors,
   Gamepad2,
   Palette,
+  Crown,
 } from 'lucide-react';
 import {
   Student,
@@ -77,6 +78,7 @@ import { MonthlySalaryCountdown } from '../MonthlySalaryCountdown';
 import { LeaderboardAndShowcase } from '../LeaderboardAndShowcase';
 import { DrawingEventModal } from '../DrawingEventModal';
 import { UnoArenaView } from './UnoArenaView';
+import { ChessArenaView } from './ChessArenaView';
 import {
   DRAWING_EVENT_REWARD,
   getActiveDrawingEventCycle,
@@ -101,7 +103,7 @@ interface StudentWebAppProps {
   onToggleTheme: () => void;
 }
 
-type StudentTab = 'wallet' | 'uno' | 'loans' | 'contracts' | 'store' | 'transfer' | 'profile';
+type StudentTab = 'wallet' | 'games' | 'loans' | 'contracts' | 'store' | 'transfer' | 'profile';
 
 const SAVED_STUDENT_SESSION_KEY = 'esl_student_web_logged_in_id';
 
@@ -143,6 +145,7 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
 
   // Navigation tab
   const [activeTab, setActiveTab] = useState<StudentTab>('wallet');
+  const [selectedGameId, setSelectedGameId] = useState<'uno' | 'chess'>('uno');
 
   // Toast notifications
   const [toast, setToast] = useState<{
@@ -390,6 +393,40 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
       triggerToast(
         'success',
         'UNO Victory Credited! 🏆',
+        `+E$${outcome.rewardEarned} added to your wallet!`
+      );
+    }
+  };
+
+  const handleChessMatchOutcome = async (outcome: {
+    matchId: string;
+    mode: 'ranked' | 'custom';
+    won: boolean;
+    draw?: boolean;
+    rewardEarned: number;
+  }) => {
+    if (!currentStudent) return;
+    const res = await dispatchStudentAction(
+      {
+        id: `chess_${outcome.matchId}_${currentStudent.id}`,
+        type: 'CHESS_MATCH_RESULT',
+        matchId: outcome.matchId,
+        mode: outcome.mode,
+        studentId: currentStudent.id,
+        won: outcome.won,
+        draw: outcome.draw,
+        rewardEarned: outcome.rewardEarned,
+        createdAt: new Date().toISOString(),
+      },
+      cloudState
+    );
+    if (res.updatedState) {
+      setCloudState(res.updatedState);
+    }
+    if (!outcome.draw && outcome.won && outcome.rewardEarned > 0) {
+      triggerToast(
+        'success',
+        'Chess Victory Credited! ♔',
         `+E$${outcome.rewardEarned} added to your wallet!`
       );
     }
@@ -1650,7 +1687,7 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
         <div className="hidden md:flex items-center gap-1.5 glass-panel p-1.5 rounded-2xl specular-edge">
           {[
             { id: 'wallet', label: 'My Wallet & Card', icon: CreditCard },
-            { id: 'uno', label: 'UNO Arena', icon: Gamepad2 },
+            { id: 'games', label: 'Games Arena', icon: Gamepad2 },
             {
               id: 'loans',
               label: activeLoan ? 'Pay Active Loan' : 'Open Loan',
@@ -1799,12 +1836,12 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
                   <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
                     <button
                       type="button"
-                      onClick={() => setActiveTab('uno')}
+                      onClick={() => setActiveTab('games')}
                       className="glass-well hover:border-amber-400/60 p-3 rounded-2xl flex flex-col items-center gap-1.5 text-center transition-all cursor-pointer border border-amber-400/30 bg-amber-500/5"
                     >
                       <Gamepad2 className="w-5 h-5 text-amber-300" />
                       <span className="text-xs font-headline font-bold text-on-surface">
-                        UNO Arena
+                        UNO &amp; Chess
                       </span>
                     </button>
 
@@ -3428,14 +3465,51 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
         )}
 
         {/* ============================================================== */}
-        {/* TAB: MULTIPLAYER UNO ARENA (RANKED & CUSTOM ROOMS)             */}
+        {/* TAB: GAMES ARENA (UNO & CHESS — RANKED & CUSTOM ROOMS)         */}
         {/* ============================================================== */}
-        {activeTab === 'uno' && (
-          <UnoArenaView
-            student={currentStudent}
-            settings={settings}
-            onRecordMatchOutcome={handleUnoMatchOutcome}
-          />
+        {activeTab === 'games' && (
+          <div className="space-y-4">
+            <div className="glass-panel rounded-2xl p-1.5 border border-outline-variant/25 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedGameId('uno')}
+                className={`py-2.5 px-4 rounded-xl font-headline font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  selectedGameId === 'uno'
+                    ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-black shadow-md'
+                    : 'text-on-surface-variant hover:text-on-surface hover:bg-white/5'
+                }`}
+              >
+                <Gamepad2 className="w-4 h-4" />
+                <span>UNO Gem Arena</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedGameId('chess')}
+                className={`py-2.5 px-4 rounded-xl font-headline font-extrabold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                  selectedGameId === 'chess'
+                    ? 'bg-gradient-to-r from-cyan-400 to-indigo-500 text-black shadow-md'
+                    : 'text-on-surface-variant hover:text-on-surface hover:bg-white/5'
+                }`}
+              >
+                <Crown className="w-4 h-4" />
+                <span>Chess Gem Arena</span>
+              </button>
+            </div>
+
+            {selectedGameId === 'uno' ? (
+              <UnoArenaView
+                student={currentStudent}
+                settings={settings}
+                onRecordMatchOutcome={handleUnoMatchOutcome}
+              />
+            ) : (
+              <ChessArenaView
+                student={currentStudent}
+                settings={settings}
+                onRecordMatchOutcome={handleChessMatchOutcome}
+              />
+            )}
+          </div>
         )}
       </main>
 
@@ -3443,7 +3517,7 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
       <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 glass-panel border-t border-outline-variant/25 px-1 py-1.5 flex items-center justify-around">
         {[
           { id: 'wallet', label: 'Wallet', icon: CreditCard },
-          { id: 'uno', label: 'UNO', icon: Gamepad2 },
+          { id: 'games', label: 'Games', icon: Gamepad2 },
           { id: 'loans', label: 'Loans', icon: BookOpen },
           { id: 'contracts', label: 'Contracts', icon: ScrollText },
           { id: 'store', label: 'Store', icon: ShoppingBag },

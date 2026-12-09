@@ -653,22 +653,24 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
             <>
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  const nextOpen = settings.unoArenaOpen === false ? true : false;
                   onUpdateSettings({
                     ...settings,
-                    unoArenaOpen: settings.unoArenaOpen === false ? true : false,
-                  })
-                }
+                    unoArenaOpen: nextOpen,
+                    chessArenaOpen: nextOpen,
+                  });
+                }}
                 className={`px-3.5 py-2 rounded-full text-xs font-medium border transition-all flex items-center gap-1.5 cursor-pointer ${
                   settings.unoArenaOpen !== false
                     ? 'bg-amber-500/15 border-amber-400/45 text-amber-200 hover:bg-amber-500/25'
                     : 'glass-pill text-rose-300 border-rose-400/45'
                 }`}
-                title="Open or Pause Student UNO Arena during class lessons"
+                title="Open or Pause Student UNO & Chess Games during class lessons"
               >
                 <Gamepad2 className="w-3.5 h-3.5" />
                 <span>
-                  {settings.unoArenaOpen !== false ? 'UNO: Open' : 'UNO: Paused'}
+                  {settings.unoArenaOpen !== false ? 'Games: Open' : 'Games: Paused'}
                 </span>
               </button>
 
