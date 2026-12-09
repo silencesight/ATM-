@@ -23,6 +23,7 @@ import {
   Layers,
   X,
   UserCheck,
+  Pencil,
 } from 'lucide-react';
 
 interface ContractsWallViewProps {
@@ -41,6 +42,18 @@ interface ContractsWallViewProps {
     classroomId: string;
     deadline?: string;
   }) => void;
+  onEditContract?: (
+    contractId: string,
+    data: {
+      title: string;
+      instructions: string;
+      rewardAmount: number;
+      creditScoreBonus: number;
+      totalStock: number;
+      classroomId: string;
+      deadline?: string;
+    }
+  ) => void;
   onDeleteContract: (contractId: string) => void;
   onToggleContractActive: (contractId: string) => void;
   onReleaseContractSpot: (contractId: string, claimId: string, studentId: string) => void;
@@ -61,6 +74,7 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
   selectedClassId,
   onSelectClassId,
   onCreateContract,
+  onEditContract,
   onDeleteContract,
   onToggleContractActive,
   onReleaseContractSpot,
@@ -69,6 +83,7 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
   onManualCompleteContractFaceToFace,
 }) => {
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingContractId, setEditingContractId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
   const [instructions, setInstructions] = useState('');
   const [rewardAmount, setRewardAmount] = useState(75);
@@ -89,10 +104,36 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
     return !c.classroomId || c.classroomId === 'all' || c.classroomId === selectedClassId;
   });
 
+  const openCreateContractModal = () => {
+    setEditingContractId(null);
+    setTitle('');
+    setInstructions('');
+    setRewardAmount(75);
+    setCreditScoreBonus(20);
+    setTotalStock(3);
+    setClassroomId(
+      selectedClassId !== 'all' && selectedClassId !== 'unassigned' ? selectedClassId : 'all'
+    );
+    setDeadline('');
+    setShowCreateModal(true);
+  };
+
+  const openEditContractModal = (contract: ClassroomContract) => {
+    setEditingContractId(contract.id);
+    setTitle(contract.title);
+    setInstructions(contract.instructions);
+    setRewardAmount(contract.rewardAmount);
+    setCreditScoreBonus(contract.creditScoreBonus || 0);
+    setTotalStock(contract.totalStock);
+    setClassroomId(contract.classroomId || 'all');
+    setDeadline(contract.deadline || '');
+    setShowCreateModal(true);
+  };
+
   const handleCreateSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim() || !instructions.trim()) return;
-    onCreateContract({
+    const payload = {
       title: title.trim(),
       instructions: instructions.trim(),
       rewardAmount: Math.max(1, Math.round((Number(rewardAmount) || 50) * 100) / 100),
@@ -100,7 +141,15 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
       totalStock: Math.max(1, Number(totalStock) || 1),
       classroomId: classroomId || 'all',
       deadline: deadline || undefined,
-    });
+    };
+
+    if (editingContractId && onEditContract) {
+      onEditContract(editingContractId, payload);
+    } else {
+      onCreateContract(payload);
+    }
+
+    setEditingContractId(null);
     setTitle('');
     setInstructions('');
     setRewardAmount(75);
@@ -157,7 +206,7 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
 
           <button
             type="button"
-            onClick={() => setShowCreateModal(true)}
+            onClick={openCreateContractModal}
             className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-xs flex items-center gap-2 shadow-lg shadow-amber-500/20 transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -234,6 +283,17 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
                     </div>
 
                     <div className="flex items-center gap-1.5">
+                      {onEditContract && (
+                        <button
+                          type="button"
+                          onClick={() => openEditContractModal(contract)}
+                          className="px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-[10px] font-bold text-cyan-300 transition-colors flex items-center gap-1 cursor-pointer"
+                          title="Edit Contract"
+                        >
+                          <Pencil className="w-3 h-3" />
+                          <span>Edit</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => onToggleContractActive(contract.id)}
@@ -507,12 +567,17 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
                   <span className="text-[10px] font-bold uppercase tracking-widest text-amber-400 block">
                     Classroom Contracts Wall
                   </span>
-                  <h3 className="text-base font-black text-white">Post New Notebook Contract</h3>
+                  <h3 className="text-base font-black text-white">
+                    {editingContractId ? 'Edit Notebook Contract' : 'Post New Notebook Contract'}
+                  </h3>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setShowCreateModal(false)}
+                onClick={() => {
+                  setEditingContractId(null);
+                  setShowCreateModal(false);
+                }}
                 className="text-slate-400 hover:text-white p-1.5 rounded-xl bg-slate-800/70"
               >
                 <X className="w-5 h-5" />
@@ -635,7 +700,10 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-800">
                 <button
                   type="button"
-                  onClick={() => setShowCreateModal(false)}
+                  onClick={() => {
+                    setEditingContractId(null);
+                    setShowCreateModal(false);
+                  }}
                   className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-bold"
                 >
                   Cancel
@@ -645,7 +713,7 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
                   className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 text-xs font-black flex items-center gap-1.5 shadow-lg shadow-amber-500/20"
                 >
                   <Sparkles className="w-4 h-4" />
-                  Publish Contract to Wall
+                  {editingContractId ? 'Save Contract Changes' : 'Publish Contract to Wall'}
                 </button>
               </div>
             </form>

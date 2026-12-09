@@ -2534,6 +2534,42 @@ export default function App() {
     );
   };
 
+  const handleEditContract = (
+    contractId: string,
+    updatedData: {
+      title: string;
+      instructions: string;
+      rewardAmount: number;
+      creditScoreBonus: number;
+      totalStock: number;
+      classroomId: string;
+      deadline?: string;
+    }
+  ) => {
+    setContracts((prev) =>
+      prev.map((c) => {
+        if (c.id !== contractId) return c;
+        const safeTotalStock = Math.max(c.claims.length, updatedData.totalStock);
+        return {
+          ...c,
+          title: updatedData.title,
+          instructions: updatedData.instructions,
+          rewardAmount: updatedData.rewardAmount,
+          creditScoreBonus: updatedData.creditScoreBonus,
+          totalStock: safeTotalStock,
+          spotsRemaining: Math.max(0, safeTotalStock - c.claims.length),
+          classroomId: updatedData.classroomId,
+          deadline: updatedData.deadline,
+        };
+      })
+    );
+    addToast(
+      'success',
+      'Contract Updated! ✏️',
+      `"${updatedData.title}" (+E$${updatedData.rewardAmount}.00) has been updated.`
+    );
+  };
+
   const handleDeleteContract = (contractId: string) => {
     const target = contracts.find((c) => c.id === contractId);
     if (target) {
@@ -3765,6 +3801,7 @@ export default function App() {
               selectedClassId={selectedClassId}
               onSelectClassId={setSelectedClassId}
               onCreateContract={handleCreateContract}
+              onEditContract={handleEditContract}
               onDeleteContract={handleDeleteContract}
               onToggleContractActive={handleToggleContractActive}
               onReleaseContractSpot={handleReleaseContractSpot}
