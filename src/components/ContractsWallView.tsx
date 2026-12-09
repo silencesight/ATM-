@@ -95,7 +95,7 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
     onCreateContract({
       title: title.trim(),
       instructions: instructions.trim(),
-      rewardAmount: Math.max(5, Number(rewardAmount) || 50),
+      rewardAmount: Math.max(1, Math.round((Number(rewardAmount) || 50) * 100) / 100),
       creditScoreBonus: Math.max(0, Number(creditScoreBonus) || 0),
       totalStock: Math.max(1, Number(totalStock) || 1),
       classroomId: classroomId || 'all',
@@ -555,11 +555,15 @@ export const ContractsWallView: React.FC<ContractsWallViewProps> = ({
                   </label>
                   <input
                     type="number"
-                    min={5}
-                    max={2000}
-                    step={5}
-                    value={rewardAmount}
-                    onChange={(e) => setRewardAmount(parseInt(e.target.value, 10) || 50)}
+                    min={1}
+                    step="any"
+                    inputMode="decimal"
+                    value={rewardAmount || ''}
+                    onChange={(e) => {
+                      const v = parseFloat(e.target.value);
+                      setRewardAmount(Number.isFinite(v) && v > 0 ? v : 0);
+                    }}
+                    placeholder="Any amount"
                     className="w-full bg-slate-950 border border-emerald-500/40 rounded-xl px-3 py-2 text-sm font-mono font-black text-emerald-400"
                     required
                   />

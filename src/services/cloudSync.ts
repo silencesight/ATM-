@@ -11,6 +11,8 @@ import {
   P2PTransferRecord,
   BalanceDisclaimerNotice,
   DrawingCategory,
+  CardTier,
+  MascotConfig,
 } from '../types';
 
 export interface CloudClassroomState {
@@ -115,6 +117,24 @@ export type StudentActionPayload =
       studentId: string;
       won: boolean;
       rewardEarned: number;
+      createdAt: string;
+    }
+  | {
+      id: string;
+      type: 'CARD_SALE_CREDIT';
+      saleId: string;
+      studentId: string;
+      cardWord: string;
+      tier: CardTier;
+      qty: number;
+      amount: number;
+      createdAt: string;
+    }
+  | {
+      id: string;
+      type: 'UPDATE_MASCOT';
+      studentId: string;
+      mascot: MascotConfig;
       createdAt: string;
     };
 
@@ -475,13 +495,16 @@ export function applyStudentActionToState(
     const updatedRequests = [req, ...state.pendingRequests];
     const updatedStudents = state.students.map((s) => {
       if (s.id !== req.studentId) return s;
-      if (req.reservedAmount > 0) {
-        return {
-          ...s,
-          reservedBalance: (s.reservedBalance || 0) + req.reservedAmount,
-        };
-      }
-      return s;
+      const nextReserved =
+        req.reservedAmount > 0
+          ? (s.reservedBalance || 0) + req.reservedAmount
+          : s.reservedBalance;
+      return {
+        ...s,
+        reservedBalance: nextReserved,
+        lastRaiseRequestAt:
+          req.type === 'raise_request' ? req.createdAt : s.lastRaiseRequestAt,
+      };
     });
 
     let updatedContracts = state.contracts || [];
@@ -915,6 +938,70 @@ export function applyStudentActionToState(
       };
     });
 
+    return {
+      ...state,
+      updatedAt: new Date().toISOString(),
+      students: updatedStudents,
+    };
+  }
+
+  if (action.type === 'CARD_SALE_CREDIT') {
+    const target = state.students.find((s) => s.id === action.studentId);
+    if (!target) return state;
+    if ((target.processedSaleIds || []).includes(action.saleId)) {
+      return state;
+    }
+    const credit = Math.max(0, Math.floor(action.amount || 0));
+    const nowIso = action.createdAt || new Date().toISOString();
+    const updatedStudents = state.students.map((s) => {
+      if (s.id !== action.studentId) return s;
+      const nextBalance = s.currentBalance + credit;
+      return {
+        ...s,
+        currentBalance: nextBalance,
+        processedSaleIds: [action.saleId, ...(s.processedSaleIds || [])].slice(0, 150),
+        englishRewardsHistory: [
+          {
+            id: `sale-${action.saleId}`,
+            studentId: s.id,
+            studentName: s.name,
+            amount: credit,
+            reason: `Duplicate Card Sold: "${action.cardWord}" (${action.tier.toUpperCase()} ×${action.qty})`,
+            createdAt: nowIso,
+          },
+          ...(s.englishRewardsHistory || []),
+        ],
+        walletLedger: [
+          {
+            id: `led-sale-${action.saleId}`,
+            ts: nowIso,
+            kind: 'card_sale' as const,
+            amount: credit,
+            balanceAfter: nextBalance,
+            label: `Duplicate Card Sold: "${action.cardWord}" (+E$${credit})`,
+          },
+          ...(s.walletLedger || []),
+        ].slice(0, 250),
+      };
+    });
+    return {
+      ...state,
+      updatedAt: new Date().toISOString(),
+      students: updatedStudents,
+    };
+  }
+
+  if (action.type === 'UPDATE_MASCOT') {
+    const updatedStudents = state.students.map((s) => {
+      if (s.id !== action.studentId) return s;
+      return {
+        ...s,
+        mascot: {
+          ...action.mascot,
+          updatedAt: action.createdAt || new Date().toISOString(),
+        },
+      };
+    });
     return {
       ...state,
       updatedAt: new Date().toISOString(),
@@ -1375,11 +1462,10 @@ export async function dispatchStudentAction(
         // does read-merge-write on the shared state row, so one write can silently erase the
         // other (the winner's E$ prize vanished this way). Verify against the RAW stored row
         // and re-apply until this result is really persisted.
-        if (action.type === 'UNO_MATCH_RESULT') {
-          const dedupeKey = `${action.matchId}::${action.studentId}`;
+        if (action.type === 'UNO_MATCH_RESULT' || action.type === 'CARD_SALE_CREDIT') {
           let finalState = stateWithStamp;
           for (let attempt = 0; attempt < 5; attempt++) {
-            await new Promise((r) => setTimeout(r, 500 + Math.floor(Math.random() * 600)));
+            await new Promise((r) => setTimeout(r, 450 + Math.floor(Math.random() * 550)));
             const { data: rawRow } = await supabase
               .from('atm_classroom_state')
               .select('state')
@@ -1388,7 +1474,13 @@ export async function dispatchStudentAction(
             const rawState = rawRow?.state as CloudClassroomState | undefined;
             if (!rawState || !Array.isArray(rawState.students)) break;
             const me = rawState.students.find((s) => s.id === action.studentId);
-            if ((me?.unoStats?.processedMatchIds || []).includes(dedupeKey)) {
+            const isPersisted =
+              action.type === 'UNO_MATCH_RESULT'
+                ? (me?.unoStats?.processedMatchIds || []).includes(
+                    `${action.matchId}::${action.studentId}`
+                  )
+                : (me?.processedSaleIds || []).includes(action.saleId);
+            if (isPersisted) {
               finalState = rawState;
               break;
             }

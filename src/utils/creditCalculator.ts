@@ -22,6 +22,9 @@ export const DEFAULT_TEACHER_SETTINGS: TeacherSettings = {
   unoArenaOpen: true,
   drawingEventManualOpen: false,
   featuredDrawings: [],
+  cardsOpen: true,
+  tradingOpen: true,
+  minClientVersion: '4.2.0',
 };
 
 export const CREDIT_TIERS: CreditTier[] = [

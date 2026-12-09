@@ -188,13 +188,92 @@ export interface FeaturedDrawingWinner {
   teacherNote?: string;
 }
 
+export const APP_CLIENT_VERSION = '4.2.0';
+
+export type CardTier = 'common' | 'simple' | 'rare' | 'shiny' | 'epic' | 'legendary';
+export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2' | 'C1' | 'C2';
+
+export interface WordCard {
+  id: string; // e.g. "a1-0001"
+  word: string;
+  pos: string;
+  level: CefrLevel;
+  tier: CardTier;
+  emoji?: string;
+  meaningEn: string;
+  meaningEs: string;
+  examples: [string, string];
+  fact: string;
+}
+
+export type CatTypeId =
+  | 'orange_tabby'
+  | 'midnight_black'
+  | 'snow_white'
+  | 'silver_grey'
+  | 'calico'
+  | 'siamese'
+  | 'tuxedo'
+  | 'cream_persian';
+
+export type AccessoryId =
+  | 'xmas_hat'
+  | 'emerald_collar'
+  | 'heart_collar'
+  | 'flat_cap'
+  | 'beanie'
+  | 'skateboard'
+  | 'sunglasses'
+  | 'glasses'
+  | 'guitar'
+  | 'flute'
+  | 'money_chain'
+  | 'gold_chain'
+  | 'silver_chain';
+
+export type SuitId =
+  | 'hotdog'
+  | 'ninja'
+  | 'hoodie'
+  | 'tuxedo_suit'
+  | 'millionaire_suit'
+  | 'xmas_suit'
+  | 'crochet_sweater';
+
+export interface MascotConfig {
+  catType: CatTypeId;
+  accessories: AccessoryId[]; // max 3
+  suit: SuitId | null;
+  updatedAt?: string;
+}
+
+export interface WalletLedgerEntry {
+  id: string;
+  ts: string;
+  kind:
+    | 'salary'
+    | 'reward'
+    | 'game'
+    | 'card_sale'
+    | 'store'
+    | 'loan'
+    | 'transfer'
+    | 'adjustment'
+    | 'fine'
+    | 'raise';
+  amount: number;
+  balanceAfter: number;
+  label: string;
+}
+
 export type PendingRequestType =
   | 'loan_request'
   | 'loan_payment'
   | 'store_purchase'
   | 'p2p_transfer'
   | 'contract_submission'
-  | 'drawing_submission';
+  | 'drawing_submission'
+  | 'raise_request';
 
 export interface PendingStudentRequest {
   id: string;
@@ -269,6 +348,12 @@ export interface PendingStudentRequest {
     drawingPhotoDataUrl: string;
     studentNotes?: string;
     isFeaturedWinner?: boolean;
+  };
+
+  raiseRequestData?: {
+    letter: string;
+    wordCount: number;
+    currentWage: number;
   };
 }
 
@@ -379,6 +464,12 @@ export interface Student {
       submittedAt?: string;
     }
   >;
+
+  // Collector Update: Cat Mascot (Top 4), Wallet Progress Ledger & Raise Cooldown
+  mascot?: MascotConfig;
+  walletLedger?: WalletLedgerEntry[];
+  lastRaiseRequestAt?: string;
+  processedSaleIds?: string[];
 }
 
 export interface SalaryRaiseRecord {
@@ -497,6 +588,9 @@ export interface TeacherSettings {
   drawingEventManualOpen?: boolean;
   drawingEventManualCycleId?: string;
   featuredDrawings?: FeaturedDrawingWinner[];
+  cardsOpen?: boolean;
+  tradingOpen?: boolean;
+  minClientVersion?: string;
 }
 
 export interface CreditTier {

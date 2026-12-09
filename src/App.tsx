@@ -1000,6 +1000,7 @@ export default function App() {
             p2p_transfer: 'Friend Money Transfer',
             contract_submission: 'Contract Notebook Photo',
             drawing_submission: '15th Drawing Time Artwork',
+            raise_request: 'Salary Raise Request',
           };
           addToast(
             'info',
