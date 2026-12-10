@@ -135,6 +135,16 @@ export type CardDesignTheme =
   | 'aurora'
   | 'platinum_holo';
 
+export type CardTexture =
+  | 'none'
+  | 'carbon_fiber'
+  | 'gold_honeycomb'
+  | 'crystal_prism'
+  | 'starlight_nebula'
+  | 'royal_damask'
+  | 'brushed_titanium'
+  | 'geometric_circuit';
+
 export type CustomBadgeColor =
   | 'gold'
   | 'emerald'
@@ -397,6 +407,7 @@ export interface Student {
   expiryDate: string;
   cvv: string;
   cardDesignTheme: CardDesignTheme;
+  cardTexture?: CardTexture;
   
   // Balances & Limits
   startingBalance: number; // $150
@@ -593,6 +604,16 @@ export interface TeacherSettings {
   cardsOpen?: boolean;
   tradingOpen?: boolean;
   minClientVersion?: string;
+  rateChangeNotification?: {
+    id: string;
+    updatedAt: string;
+    sentenceValue: number;
+    wordValue: number;
+    phrasalVerbValue: number;
+    prevSentenceValue: number;
+    prevWordValue: number;
+    prevPhrasalVerbValue: number;
+  };
 }
 
 export interface CreditTier {

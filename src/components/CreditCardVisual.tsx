@@ -8,6 +8,7 @@ import {
 } from '../utils/creditCalculator';
 import {
   CARD_DESIGN_THEMES,
+  CARD_TEXTURES,
   CUSTOM_BADGE_COLOR_STYLES,
 } from '../utils/studentFormatters';
 import { UnoGemBadge } from './UnoGemBadge';
@@ -49,7 +50,9 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
     ? CUSTOM_BADGE_COLOR_STYLES[customBadge.color] || CUSTOM_BADGE_COLOR_STYLES.gold
     : null;
   const unoNetWins = student.unoStats?.rankedNetWins || 0;
-  const hasAboveCardBadges = Boolean(customBadge) || unoNetWins >= 5;
+  const chessNetWins = student.chessStats?.rankedNetWins || 0;
+  const hasAboveCardBadges = Boolean(customBadge) || unoNetWins >= 5 || chessNetWins >= 5;
+  const activeTexture = student.cardTexture ? CARD_TEXTURES[student.cardTexture] : null;
 
   const maskedNumber =
     showFullNumber || !interactive
@@ -79,6 +82,7 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
             </span>
           )}
           <UnoGemBadge netWins={unoNetWins} size="sm" hideIfUnranked={true} />
+          <UnoGemBadge netWins={chessNetWins} size="sm" hideIfUnranked={true} gameLabel="CHESS" />
         </div>
       )}
 
@@ -152,6 +156,18 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
           printColorAdjust: 'exact',
         }}
       >
+        {/* Optional Card Surface Texture Overlay */}
+        {student.cardTexture && student.cardTexture !== 'none' && activeTexture && (
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              backgroundImage: activeTexture.backgroundImage,
+              backgroundSize: activeTexture.backgroundSize,
+              opacity: activeTexture.opacity,
+            }}
+          />
+        )}
+
         {/* Holographic Refractory Foil Overlay */}
         <div className="absolute inset-0 pointer-events-none holo-sheen opacity-80" />
         <div

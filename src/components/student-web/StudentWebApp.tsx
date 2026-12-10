@@ -42,6 +42,7 @@ import {
   Gamepad2,
   Palette,
   Crown,
+  Users,
 } from 'lucide-react';
 import {
   Student,
@@ -80,9 +81,15 @@ import { DrawingEventModal } from '../DrawingEventModal';
 import { UnoArenaView } from './UnoArenaView';
 import { ChessArenaView } from './ChessArenaView';
 import {
+  subscribeToGamesPresence,
+  OnlineGameStudent,
+} from '../../services/gamesPresence';
+import {
   DRAWING_EVENT_REWARD,
+  formatLeaderboardShortName,
   getActiveDrawingEventCycle,
   getAssignedDrawingCategory,
+  getUnoGemTier,
 } from '../../utils/studentFormatters';
 import {
   PRESET_BANK_AVATARS,
@@ -146,6 +153,45 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
   // Navigation tab
   const [activeTab, setActiveTab] = useState<StudentTab>('wallet');
   const [selectedGameId, setSelectedGameId] = useState<'uno' | 'chess'>('uno');
+
+  // First-time platform greeting modal
+  const [showWelcomeGreeting, setShowWelcomeGreeting] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('esl_atm_welcome_greeting_v1_seen') !== '1';
+    } catch {
+      return true;
+    }
+  });
+  const dismissWelcomeGreeting = () => {
+    setShowWelcomeGreeting(false);
+    try {
+      localStorage.setItem('esl_atm_welcome_greeting_v1_seen', '1');
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  // Teacher English Work Rate Change pop-up alert
+  const [activeRateNotice, setActiveRateNotice] = useState<
+    TeacherSettings['rateChangeNotification'] | null
+  >(null);
+  const dismissRateNotice = () => {
+    if (activeRateNotice?.id) {
+      try {
+        localStorage.setItem('esl_atm_seen_rate_notice_id', activeRateNotice.id);
+      } catch {
+        // ignore storage errors
+      }
+    }
+    setActiveRateNotice(null);
+  };
+
+  // Live Games Arena online presence list
+  const [onlineArenaStudents, setOnlineArenaStudents] = useState<OnlineGameStudent[]>([]);
+  const gamesPresenceRef = useRef<{
+    updateGame: (activeGame: 'uno' | 'chess') => void;
+    close: () => void;
+  } | null>(null);
 
   // Toast notifications
   const [toast, setToast] = useState<{
@@ -217,6 +263,59 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
     () => students.find((s) => s.id === loggedInStudentId) || null,
     [students, loggedInStudentId]
   );
+
+  // Watch for Teacher updates to Sentence / Word / Phrasal Verb rates
+  useEffect(() => {
+    const notice = settings.rateChangeNotification;
+    if (!notice || !notice.id) return;
+    try {
+      const seenId = localStorage.getItem('esl_atm_seen_rate_notice_id');
+      if (seenId !== notice.id) {
+        setActiveRateNotice(notice);
+      }
+    } catch {
+      setActiveRateNotice(notice);
+    }
+  }, [settings.rateChangeNotification?.id]);
+
+  // Live Games Arena presence subscription when viewing the Games tab
+  useEffect(() => {
+    if (!currentStudent || activeTab !== 'games') {
+      gamesPresenceRef.current?.close();
+      gamesPresenceRef.current = null;
+      setOnlineArenaStudents([]);
+      return;
+    }
+
+    const me: OnlineGameStudent = {
+      studentId: currentStudent.id,
+      displayName: formatLeaderboardShortName(currentStudent),
+      className: currentStudent.className,
+      activeGame: selectedGameId,
+      unoGemId: getUnoGemTier(currentStudent.unoStats?.rankedNetWins || 0).id,
+      chessGemId: getUnoGemTier(currentStudent.chessStats?.rankedNetWins || 0).id,
+      onlineAt: new Date().toISOString(),
+    };
+
+    const sub = subscribeToGamesPresence(
+      me,
+      (list) => setOnlineArenaStudents(list),
+      settings.cloudDatabaseUrl,
+      settings.cloudSupabaseKey
+    );
+    gamesPresenceRef.current = sub;
+
+    return () => {
+      sub.close();
+      gamesPresenceRef.current = null;
+    };
+  }, [currentStudent?.id, activeTab]);
+
+  useEffect(() => {
+    if (activeTab === 'games' && gamesPresenceRef.current) {
+      gamesPresenceRef.current.updateGame(selectedGameId);
+    }
+  }, [selectedGameId, activeTab]);
 
   // Reserved balance & available balance calculation
   const reservedBalance = useMemo(() => {
@@ -1330,12 +1429,125 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
     );
   };
 
+  const welcomeGreetingModal = showWelcomeGreeting ? (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+      <div className="w-full max-w-md glass-panel rounded-3xl border border-primary-container/50 shadow-2xl p-6 space-y-4 specular-edge">
+        <div className="flex items-center gap-3">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-primary-container/30 to-tertiary-container/30 border border-primary-container/40 flex items-center justify-center text-2xl shrink-0">
+            👋
+          </div>
+          <div>
+            <span className="text-[10px] font-mono uppercase tracking-widest text-primary-container font-bold block">
+              Welcome to ATM 4.0
+            </span>
+            <h2 className="text-lg font-headline font-extrabold text-on-surface">
+              A Message from Teacher Anthony
+            </h2>
+          </div>
+        </div>
+
+        <p className="text-sm leading-relaxed text-on-surface bg-surface-container-low/60 border border-outline-variant/25 rounded-2xl p-4">
+          Thank you for giving a chance to this platform. This platform was made by your teacher Anthony just for you! I really hope you like it, and any feedback or suggestion, I am all ears. Make good use of it!
+        </p>
+
+        <button
+          type="button"
+          onClick={dismissWelcomeGreeting}
+          className="w-full py-3 rounded-2xl bg-gradient-to-r from-primary-container to-tertiary-container text-on-primary-fixed font-headline font-extrabold text-sm shadow-lg cursor-pointer"
+        >
+          Let&apos;s Get Started! ✨
+        </button>
+      </div>
+    </div>
+  ) : null;
+
+  const rateChangeModal = activeRateNotice ? (
+    <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+      <div className="w-full max-w-md glass-panel rounded-3xl border border-amber-400/50 shadow-2xl p-6 space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl">
+              📣
+            </div>
+            <div>
+              <span className="text-[10px] font-mono uppercase tracking-widest text-amber-300 font-bold block">
+                Teacher Anthony Update
+              </span>
+              <h3 className="text-lg font-headline font-extrabold text-on-surface">
+                English Work Values Changed!
+              </h3>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={dismissRateNotice}
+            className="w-8 h-8 rounded-xl glass-pill flex items-center justify-center text-on-surface-variant hover:text-on-surface cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <p className="text-xs font-mono text-on-surface-variant">
+          Your teacher updated the Eurodollar rewards for English assignments:
+        </p>
+
+        <div className="grid grid-cols-3 gap-2.5">
+          <div className="glass-well rounded-2xl p-3 text-center border border-outline-variant/25">
+            <p className="text-[10px] font-mono text-on-surface-variant uppercase">Sentence</p>
+            <p className="text-lg font-mono font-extrabold text-emerald-300">
+              E${activeRateNotice.sentenceValue}
+            </p>
+            {typeof activeRateNotice.prevSentenceValue === 'number' &&
+              activeRateNotice.prevSentenceValue !== activeRateNotice.sentenceValue && (
+                <p className="text-[10px] font-mono text-amber-300 line-through">
+                  E${activeRateNotice.prevSentenceValue}
+                </p>
+              )}
+          </div>
+          <div className="glass-well rounded-2xl p-3 text-center border border-outline-variant/25">
+            <p className="text-[10px] font-mono text-on-surface-variant uppercase">New Word</p>
+            <p className="text-lg font-mono font-extrabold text-cyan-300">
+              E${activeRateNotice.wordValue}
+            </p>
+            {typeof activeRateNotice.prevWordValue === 'number' &&
+              activeRateNotice.prevWordValue !== activeRateNotice.wordValue && (
+                <p className="text-[10px] font-mono text-amber-300 line-through">
+                  E${activeRateNotice.prevWordValue}
+                </p>
+              )}
+          </div>
+          <div className="glass-well rounded-2xl p-3 text-center border border-outline-variant/25">
+            <p className="text-[10px] font-mono text-on-surface-variant uppercase">Phrasal Verb</p>
+            <p className="text-lg font-mono font-extrabold text-purple-300">
+              E${activeRateNotice.phrasalVerbValue}
+            </p>
+            {typeof activeRateNotice.prevPhrasalVerbValue === 'number' &&
+              activeRateNotice.prevPhrasalVerbValue !== activeRateNotice.phrasalVerbValue && (
+                <p className="text-[10px] font-mono text-amber-300 line-through">
+                  E${activeRateNotice.prevPhrasalVerbValue}
+                </p>
+              )}
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={dismissRateNotice}
+          className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-headline font-extrabold text-xs cursor-pointer"
+        >
+          Got It!
+        </button>
+      </div>
+    </div>
+  ) : null;
+
   // ==================================================================
   // RENDER LOGIN VIEW IF NOT AUTHENTICATED
   // ==================================================================
   if (!currentStudent) {
     return (
       <div className="min-h-screen bg-background text-on-background flex flex-col justify-between p-4 sm:p-6 relative overflow-hidden">
+        {welcomeGreetingModal}
         {/* Top utility bar */}
         <div className="flex items-center justify-between max-w-md w-full mx-auto z-10">
           <div className="flex items-center gap-2">
@@ -3469,6 +3681,53 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
         {/* ============================================================== */}
         {activeTab === 'games' && (
           <div className="space-y-4">
+            {/* Live Online Students in Games Section */}
+            <div className="glass-panel rounded-2xl p-3.5 border border-emerald-400/30 bg-emerald-500/5 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <Users className="w-4 h-4 text-emerald-300" />
+                  <span className="text-xs font-headline font-extrabold text-on-surface">
+                    Online in Games Arena ({onlineArenaStudents.length})
+                  </span>
+                </div>
+                <span className="text-[10px] font-mono text-emerald-300 uppercase tracking-wider">
+                  Live Presence
+                </span>
+              </div>
+
+              {onlineArenaStudents.length === 0 ? (
+                <p className="text-[11px] font-mono text-on-surface-variant">
+                  Connecting to live arena presence...
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {onlineArenaStudents.map((onlineUser) => {
+                    const isMe = onlineUser.studentId === currentStudent.id;
+                    return (
+                      <div
+                        key={onlineUser.studentId}
+                        className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border text-xs font-mono ${
+                          isMe
+                            ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
+                            : 'glass-well border-outline-variant/30 text-on-surface'
+                        }`}
+                      >
+                        <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                        <span className="font-bold">
+                          {onlineUser.displayName}
+                          {isMe ? ' (You)' : ''}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded-md bg-black/30 text-[10px] uppercase font-bold text-amber-300">
+                          {onlineUser.activeGame === 'chess' ? '♟️ Chess' : '🃏 UNO'}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <div className="glass-panel rounded-2xl p-1.5 border border-outline-variant/25 grid grid-cols-2 gap-2">
               <button
                 type="button"
@@ -3564,6 +3823,9 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
           onSubmitDrawing={handleSubmitDrawingEvent}
         />
       )}
+
+      {welcomeGreetingModal}
+      {rateChangeModal}
     </div>
   );
 };

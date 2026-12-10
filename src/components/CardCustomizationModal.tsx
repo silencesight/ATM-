@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import {
   CardDesignTheme,
+  CardTexture,
   CustomBadgeColor,
   Student,
   StudentCustomBadge,
@@ -17,6 +18,7 @@ import {
 } from '../types';
 import {
   CARD_DESIGN_THEMES,
+  CARD_TEXTURES,
   CUSTOM_BADGE_COLOR_STYLES,
   PRESET_PERFORMANCE_BADGES,
   formatLeaderboardShortName,
@@ -33,6 +35,7 @@ interface CardCustomizationModalProps {
     studentId: string,
     updates: {
       cardDesignTheme: CardDesignTheme;
+      cardTexture?: CardTexture;
       customCardBadge: StudentCustomBadge | null;
       leaderboardDisplayName?: string;
     }
@@ -71,6 +74,9 @@ export const CardCustomizationModal: React.FC<CardCustomizationModalProps> = ({
   const [selectedTheme, setSelectedTheme] = useState<CardDesignTheme>(
     activeStudent?.cardDesignTheme || 'sapphire'
   );
+  const [selectedTexture, setSelectedTexture] = useState<CardTexture>(
+    activeStudent?.cardTexture || 'none'
+  );
   const [hasBadge, setHasBadge] = useState<boolean>(Boolean(activeStudent?.customCardBadge));
   const [badgeTitle, setBadgeTitle] = useState<string>(
     activeStudent?.customCardBadge?.title || 'STAR SPEAKER'
@@ -97,6 +103,7 @@ export const CardCustomizationModal: React.FC<CardCustomizationModalProps> = ({
   useEffect(() => {
     if (!activeStudent) return;
     setSelectedTheme(activeStudent.cardDesignTheme || 'sapphire');
+    setSelectedTexture(activeStudent.cardTexture || 'none');
     setHasBadge(Boolean(activeStudent.customCardBadge));
     setBadgeTitle(activeStudent.customCardBadge?.title || 'STAR SPEAKER');
     setBadgeIcon(activeStudent.customCardBadge?.icon || '🌟');
@@ -121,6 +128,7 @@ export const CardCustomizationModal: React.FC<CardCustomizationModalProps> = ({
   const previewStudent: Student = {
     ...activeStudent,
     cardDesignTheme: selectedTheme,
+    cardTexture: selectedTexture,
     customCardBadge: previewBadge,
     leaderboardDisplayName: leaderboardOverride.trim() || undefined,
   };
@@ -142,6 +150,7 @@ export const CardCustomizationModal: React.FC<CardCustomizationModalProps> = ({
     e.preventDefault();
     onSaveCustomization(activeStudent.id, {
       cardDesignTheme: selectedTheme,
+      cardTexture: selectedTexture,
       customCardBadge: previewBadge,
       leaderboardDisplayName: leaderboardOverride.trim() || undefined,
     });
@@ -270,6 +279,53 @@ export const CardCustomizationModal: React.FC<CardCustomizationModalProps> = ({
                       />
                       <span className="text-[10.5px] font-headline font-bold text-on-surface truncate">
                         {cfg.label}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 1B. Card Surface Texture Finish */}
+            <div className="glass-well rounded-2xl p-4 border border-outline-variant/25 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-headline font-extrabold text-on-surface flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-cyan-400" />
+                  Surface Texture Overlay (Honor Recognition Finish)
+                </span>
+                <span className="text-[11px] font-mono text-cyan-300 font-bold">
+                  {CARD_TEXTURES[selectedTexture]?.label || 'Classic Smooth'}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                {(Object.keys(CARD_TEXTURES) as CardTexture[]).map((texKey) => {
+                  const tex = CARD_TEXTURES[texKey];
+                  const isSelected = selectedTexture === texKey;
+                  return (
+                    <button
+                      key={texKey}
+                      type="button"
+                      onClick={() => setSelectedTexture(texKey)}
+                      className={`p-2 rounded-xl border text-left transition-all cursor-pointer flex items-center gap-2 ${
+                        isSelected
+                          ? 'border-cyan-400 bg-cyan-500/15 ring-1 ring-cyan-400'
+                          : 'border-outline-variant/25 bg-surface-container-low/50 hover:border-outline-variant/60'
+                      }`}
+                    >
+                      <span
+                        className="w-5 h-5 rounded-lg shrink-0 border border-white/30 bg-slate-800"
+                        style={
+                          texKey !== 'none'
+                            ? {
+                                backgroundImage: tex.backgroundImage,
+                                backgroundSize: tex.backgroundSize,
+                              }
+                            : undefined
+                        }
+                      />
+                      <span className="text-[10.5px] font-headline font-bold text-on-surface truncate">
+                        {tex.label}
                       </span>
                     </button>
                   );

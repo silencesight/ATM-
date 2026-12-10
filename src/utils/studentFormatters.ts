@@ -1,5 +1,6 @@
 import {
   CardDesignTheme,
+  CardTexture,
   CustomBadgeColor,
   DrawingCategory,
   FeaturedDrawingWinner,
@@ -287,6 +288,80 @@ export const CARD_DESIGN_THEMES: Record<
     swatch: 'bg-gradient-to-br from-slate-300 via-indigo-400 to-slate-900',
     holoGradient: 'from-[#334155] via-[#1e293b] to-[#020617] border-slate-200/65 shadow-indigo-300/25',
     orbGlow: 'rgba(226,232,240,0.7)',
+  },
+};
+
+export const CARD_TEXTURES: Record<
+  CardTexture,
+  {
+    label: string;
+    badgeText: string;
+    backgroundImage: string;
+    backgroundSize?: string;
+    opacity: number;
+  }
+> = {
+  none: {
+    label: 'Smooth Classic',
+    badgeText: 'Smooth',
+    backgroundImage: 'none',
+    opacity: 0,
+  },
+  carbon_fiber: {
+    label: 'Carbon Fiber Weave',
+    badgeText: 'Carbon',
+    backgroundImage:
+      'linear-gradient(27deg, rgba(0,0,0,0.42) 5px, transparent 5px), linear-gradient(207deg, rgba(0,0,0,0.42) 5px, transparent 5px), linear-gradient(27deg, rgba(255,255,255,0.12) 5px, transparent 5px), linear-gradient(207deg, rgba(255,255,255,0.12) 5px, transparent 5px)',
+    backgroundSize: '12px 12px',
+    opacity: 0.55,
+  },
+  gold_honeycomb: {
+    label: 'Golden Honeycomb',
+    badgeText: 'Honeycomb',
+    backgroundImage:
+      'radial-gradient(circle farthest-side at 0% 50%, rgba(251,191,36,0.22) 23.5%, transparent 0), radial-gradient(circle farthest-side at 0% 50%, rgba(255,255,255,0.12) 24%, transparent 0), linear-gradient(rgba(251,191,36,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(251,191,36,0.14) 1px, transparent 1px)',
+    backgroundSize: '20px 20px',
+    opacity: 0.65,
+  },
+  crystal_prism: {
+    label: 'Crystal Prism Facets',
+    badgeText: 'Prism',
+    backgroundImage:
+      'linear-gradient(135deg, rgba(255,255,255,0.22) 25%, transparent 25%), linear-gradient(225deg, rgba(56,189,248,0.22) 25%, transparent 25%), linear-gradient(45deg, rgba(232,121,249,0.18) 25%, transparent 25%), linear-gradient(315deg, rgba(255,255,255,0.14) 25%, transparent 25%)',
+    backgroundSize: '24px 24px',
+    opacity: 0.6,
+  },
+  starlight_nebula: {
+    label: 'Starlight Diamond Dust',
+    badgeText: 'Starlight',
+    backgroundImage:
+      'radial-gradient(white 1px, transparent 1.5px), radial-gradient(rgba(165,243,252,0.9) 1px, transparent 1.5px), radial-gradient(rgba(253,224,71,0.8) 1px, transparent 2px)',
+    backgroundSize: '26px 26px, 19px 19px, 37px 37px',
+    opacity: 0.72,
+  },
+  royal_damask: {
+    label: 'Royal Guilloché Lattice',
+    badgeText: 'Royal',
+    backgroundImage:
+      'repeating-linear-gradient(45deg, rgba(255,255,255,0.12) 0px, rgba(255,255,255,0.12) 1px, transparent 1px, transparent 11px), repeating-linear-gradient(-45deg, rgba(251,191,36,0.16) 0px, rgba(251,191,36,0.16) 1px, transparent 1px, transparent 11px)',
+    backgroundSize: '22px 22px',
+    opacity: 0.68,
+  },
+  brushed_titanium: {
+    label: 'Brushed Titanium Metal',
+    badgeText: 'Titanium',
+    backgroundImage:
+      'repeating-linear-gradient(90deg, rgba(255,255,255,0.09) 0px, rgba(255,255,255,0.09) 1px, transparent 1px, transparent 3px), linear-gradient(125deg, rgba(255,255,255,0.18) 0%, transparent 45%, rgba(255,255,255,0.12) 100%)',
+    backgroundSize: '100% 100%',
+    opacity: 0.6,
+  },
+  geometric_circuit: {
+    label: 'Cyber Matrix Grid',
+    badgeText: 'Matrix',
+    backgroundImage:
+      'linear-gradient(rgba(34,211,238,0.18) 1px, transparent 1px), linear-gradient(90deg, rgba(34,211,238,0.18) 1px, transparent 1px), radial-gradient(circle at center, rgba(34,211,238,0.28) 1.5px, transparent 1.5px)',
+    backgroundSize: '18px 18px',
+    opacity: 0.65,
   },
 };
 

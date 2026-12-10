@@ -47,6 +47,7 @@ import {
   EnglishSubmission,
   BalanceAdjustmentTransaction,
   CardDesignTheme,
+  CardTexture,
   StudentCustomBadge,
 } from '../types';
 import {
@@ -56,6 +57,7 @@ import {
 } from '../utils/creditCalculator';
 import {
   CARD_DESIGN_THEMES,
+  CARD_TEXTURES,
   CUSTOM_BADGE_COLOR_STYLES,
 } from '../utils/studentFormatters';
 import { ClassCredentialsPdfModal } from './ClassCredentialsPdfModal';
@@ -164,6 +166,7 @@ export interface TeacherDashboardProps {
     studentId: string,
     updates: {
       cardDesignTheme: CardDesignTheme;
+      cardTexture?: CardTexture;
       customCardBadge: StudentCustomBadge | null;
       leaderboardDisplayName?: string;
     }
@@ -1454,8 +1457,10 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                     </div>
                   </div>
 
-                  {/* Above-Card Performance Badge & UNO Ranked Gem Badge */}
-                  {(student.customCardBadge || (student.unoStats?.rankedNetWins || 0) >= 5) && (
+                  {/* Above-Card Performance Badge & UNO/Chess Ranked Gem Badges */}
+                  {(student.customCardBadge ||
+                    (student.unoStats?.rankedNetWins || 0) >= 5 ||
+                    (student.chessStats?.rankedNetWins || 0) >= 5) && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       {student.customCardBadge && (
                         <span
@@ -1474,6 +1479,12 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                         size="xs"
                         hideIfUnranked={true}
                       />
+                      <UnoGemBadge
+                        netWins={student.chessStats?.rankedNetWins || 0}
+                        size="xs"
+                        hideIfUnranked={true}
+                        gameLabel="CHESS"
+                      />
                     </div>
                   )}
 
@@ -1482,6 +1493,18 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                     onClick={() => onSwitchToStudentView(student.id)}
                     className={`${holoClass} rounded-2xl p-4 relative overflow-hidden cursor-pointer group/card transition-transform duration-300 hover:scale-[1.01] text-white`}
                   >
+                    {student.cardTexture &&
+                      student.cardTexture !== 'none' &&
+                      CARD_TEXTURES[student.cardTexture] && (
+                        <div
+                          className="absolute inset-0 pointer-events-none"
+                          style={{
+                            backgroundImage: CARD_TEXTURES[student.cardTexture].backgroundImage,
+                            backgroundSize: CARD_TEXTURES[student.cardTexture].backgroundSize,
+                            opacity: CARD_TEXTURES[student.cardTexture].opacity,
+                          }}
+                        />
+                      )}
                     <div className="holo-sheen absolute inset-0 pointer-events-none" />
                     <div className="flex items-center justify-between gap-2 mb-3 relative z-10 min-w-0">
                       <span className="text-[10px] font-mono uppercase tracking-widest text-white/80 font-semibold truncate min-w-0">
@@ -1707,6 +1730,43 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                   })()}
 
                   {/* Quick Action Footer Buttons */}
+                  {/* Games Won / Lost Summary (UNO & Chess) */}
+                  <div className="glass-well rounded-2xl px-3 py-2 flex items-center justify-between gap-2 text-[11px] font-mono border border-indigo-400/20 bg-indigo-500/5">
+                    <span className="text-indigo-200 font-bold flex items-center gap-1.5 shrink-0">
+                      <Gamepad2 className="w-3.5 h-3.5 text-indigo-400" />
+                      Arena W/L
+                    </span>
+                    <div className="flex items-center gap-2.5 text-[10.5px]">
+                      <span
+                        title={`UNO Ranked: ${student.unoStats?.totalRankedWins || 0}W / ${student.unoStats?.totalRankedLosses || 0}L (Custom rounds: ${student.unoStats?.customRoundsWon || 0})`}
+                        className="text-on-surface"
+                      >
+                        🃏{' '}
+                        <strong className="text-emerald-300">
+                          {student.unoStats?.totalRankedWins || 0}W
+                        </strong>
+                        /
+                        <strong className="text-rose-300">
+                          {student.unoStats?.totalRankedLosses || 0}L
+                        </strong>
+                      </span>
+                      <span className="text-outline-variant">•</span>
+                      <span
+                        title={`Chess Ranked: ${student.chessStats?.totalRankedWins || 0}W / ${student.chessStats?.totalRankedLosses || 0}L (Custom rounds: ${student.chessStats?.customRoundsWon || 0})`}
+                        className="text-on-surface"
+                      >
+                        ♟️{' '}
+                        <strong className="text-emerald-300">
+                          {student.chessStats?.totalRankedWins || 0}W
+                        </strong>
+                        /
+                        <strong className="text-rose-300">
+                          {student.chessStats?.totalRankedLosses || 0}L
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+
                   <div className="grid grid-cols-4 gap-1.5 pt-1">
                     <button
                       type="button"
@@ -1777,6 +1837,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                     <th className="py-3.5 px-4">Cohort</th>
                     <th className="py-3.5 px-4">Reserve Balance</th>
                     <th className="py-3.5 px-4">FICO Standing</th>
+                    <th className="py-3.5 px-4">Games (W/L)</th>
                     <th className="py-3.5 px-4">Loan Obligation</th>
                     <th className="py-3.5 px-4 text-right">Treasury Actions</th>
                   </tr>
@@ -1823,6 +1884,30 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                           <span className="block text-[10px] text-primary-container">
                             {tier.name} (Cap E${student.maxLoanLimit})
                           </span>
+                        </td>
+                        <td className="py-3 px-4 text-[11px]">
+                          <div className="flex flex-col gap-0.5">
+                            <span>
+                              🃏{' '}
+                              <strong className="text-emerald-300">
+                                {student.unoStats?.totalRankedWins || 0}W
+                              </strong>
+                              /
+                              <strong className="text-rose-300">
+                                {student.unoStats?.totalRankedLosses || 0}L
+                              </strong>
+                            </span>
+                            <span>
+                              ♟️{' '}
+                              <strong className="text-emerald-300">
+                                {student.chessStats?.totalRankedWins || 0}W
+                              </strong>
+                              /
+                              <strong className="text-rose-300">
+                                {student.chessStats?.totalRankedLosses || 0}L
+                              </strong>
+                            </span>
+                          </div>
                         </td>
                         <td className="py-3 px-4">
                           {activeLoan ? (

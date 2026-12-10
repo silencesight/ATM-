@@ -34,6 +34,7 @@ import {
   BalanceDisclaimerNotice,
   P2PTransferRecord,
   CardDesignTheme,
+  CardTexture,
   StudentCustomBadge,
   FeaturedDrawingWinner,
 } from './types';
@@ -338,6 +339,10 @@ export default function App() {
       console.error(e);
     }
   }, [contracts]);
+
+  const [rateChangePopup, setRateChangePopup] = useState<
+    TeacherSettings['rateChangeNotification'] | null
+  >(null);
 
   // Toast Helper
   const addToast = (type: 'success' | 'warning' | 'info', title: string, message: string) => {
@@ -3016,11 +3021,12 @@ export default function App() {
     );
   };
 
-  // Customize student SmartPass card color, above-card performance badge, & leaderboard short name
+  // Customize student SmartPass card color, texture, above-card performance badge, & leaderboard short name
   const handleCustomizeStudentCard = (
     studentId: string,
     updates: {
       cardDesignTheme: CardDesignTheme;
+      cardTexture?: CardTexture;
       customCardBadge: StudentCustomBadge | null;
       leaderboardDisplayName?: string;
     }
@@ -3031,6 +3037,7 @@ export default function App() {
           ? {
               ...s,
               cardDesignTheme: updates.cardDesignTheme,
+              cardTexture: updates.cardTexture ?? s.cardTexture ?? 'none',
               customCardBadge: updates.customCardBadge,
               leaderboardDisplayName: updates.leaderboardDisplayName,
             }
@@ -3042,8 +3049,10 @@ export default function App() {
       'success',
       'SmartPass Card Customized',
       `Updated card color${
-        updates.customCardBadge ? ` & "${updates.customCardBadge.title}" badge` : ''
-      } for ${target?.name || 'Student'}.`
+        updates.cardTexture && updates.cardTexture !== 'none' ? ' + texture' : ''
+      }${updates.customCardBadge ? ` & "${updates.customCardBadge.title}" badge` : ''} for ${
+        target?.name || 'Student'
+      }.`
     );
   };
 
@@ -3994,10 +4003,114 @@ export default function App() {
           onClose={() => setIsSettingsOpen(false)}
           settings={settings}
           onSaveSettings={(newSettings) => {
-            setSettings(newSettings);
+            const changed =
+              newSettings.sentenceValue !== settings.sentenceValue ||
+              newSettings.wordValue !== settings.wordValue ||
+              newSettings.phrasalVerbValue !== settings.phrasalVerbValue;
+
+            if (changed) {
+              const notice: NonNullable<TeacherSettings['rateChangeNotification']> = {
+                id: `rate_${Date.now()}`,
+                updatedAt: new Date().toISOString(),
+                sentenceValue: newSettings.sentenceValue,
+                wordValue: newSettings.wordValue,
+                phrasalVerbValue: newSettings.phrasalVerbValue,
+                prevSentenceValue: settings.sentenceValue,
+                prevWordValue: settings.wordValue,
+                prevPhrasalVerbValue: settings.phrasalVerbValue,
+              };
+              setSettings({
+                ...newSettings,
+                rateChangeNotification: notice,
+              });
+              setRateChangePopup(notice);
+            } else {
+              setSettings(newSettings);
+            }
             addToast('success', 'Settings Saved', 'Classroom rates and parameters updated.');
           }}
         />
+      )}
+
+      {/* Teacher Pop-Up Notification when English Work Rates Change */}
+      {rateChangePopup && (
+        <div className="fixed inset-0 z-[95] flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
+          <div className="w-full max-w-md glass-panel rounded-3xl border border-amber-400/50 shadow-2xl p-6 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-2xl">
+                  📣
+                </div>
+                <div>
+                  <span className="text-[10px] font-mono uppercase tracking-widest text-amber-300 font-bold block">
+                    Live Student Rate Broadcast
+                  </span>
+                  <h3 className="text-lg font-headline font-extrabold text-on-surface">
+                    English Work Values Updated!
+                  </h3>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRateChangePopup(null)}
+                className="w-8 h-8 rounded-xl glass-pill flex items-center justify-center text-on-surface-variant hover:text-on-surface cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+
+            <p className="text-xs font-mono text-on-surface-variant">
+              Students will also receive a pop-up alert in their portal showing the new English work rates:
+            </p>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="glass-well rounded-2xl p-3 text-center border border-outline-variant/25">
+                <p className="text-[10px] font-mono text-on-surface-variant uppercase">Sentence</p>
+                <p className="text-lg font-mono font-extrabold text-emerald-300">
+                  E${rateChangePopup.sentenceValue}
+                </p>
+                {typeof rateChangePopup.prevSentenceValue === 'number' &&
+                  rateChangePopup.prevSentenceValue !== rateChangePopup.sentenceValue && (
+                    <p className="text-[10px] font-mono text-amber-300 line-through">
+                      E${rateChangePopup.prevSentenceValue}
+                    </p>
+                  )}
+              </div>
+              <div className="glass-well rounded-2xl p-3 text-center border border-outline-variant/25">
+                <p className="text-[10px] font-mono text-on-surface-variant uppercase">New Word</p>
+                <p className="text-lg font-mono font-extrabold text-cyan-300">
+                  E${rateChangePopup.wordValue}
+                </p>
+                {typeof rateChangePopup.prevWordValue === 'number' &&
+                  rateChangePopup.prevWordValue !== rateChangePopup.wordValue && (
+                    <p className="text-[10px] font-mono text-amber-300 line-through">
+                      E${rateChangePopup.prevWordValue}
+                    </p>
+                  )}
+              </div>
+              <div className="glass-well rounded-2xl p-3 text-center border border-outline-variant/25">
+                <p className="text-[10px] font-mono text-on-surface-variant uppercase">Phrasal Verb</p>
+                <p className="text-lg font-mono font-extrabold text-purple-300">
+                  E${rateChangePopup.phrasalVerbValue}
+                </p>
+                {typeof rateChangePopup.prevPhrasalVerbValue === 'number' &&
+                  rateChangePopup.prevPhrasalVerbValue !== rateChangePopup.phrasalVerbValue && (
+                    <p className="text-[10px] font-mono text-amber-300 line-through">
+                      E${rateChangePopup.prevPhrasalVerbValue}
+                    </p>
+                  )}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setRateChangePopup(null)}
+              className="w-full py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-headline font-extrabold text-xs cursor-pointer"
+            >
+              Got It — Broadcast to Students
+            </button>
+          </div>
+        </div>
       )}
 
       {/* Classroom Didactic Rules Reference Modal */}
