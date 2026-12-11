@@ -242,7 +242,7 @@ export const CreditCardVisual: React.FC<CreditCardVisualProps> = ({
                     } font-extrabold tracking-tight text-white flex items-center gap-0.5 font-mono leading-tight`}
                   >
                     {student.creditScore}
-                    <span className={`${isUltra ? 'text-[7px]' : 'text-[9px]'} text-cyan-100/70 font-normal`}>/850</span>
+                    <span className={`${isUltra ? 'text-[7px]' : 'text-[9px]'} text-cyan-100/70 font-normal`}>/1200</span>
                   </span>
                 </div>
               </div>

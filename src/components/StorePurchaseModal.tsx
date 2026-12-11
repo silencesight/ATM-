@@ -544,7 +544,7 @@ export const StorePurchaseModal: React.FC<StorePurchaseModalProps> = ({
                 Credit Score Reward:
               </span>
               <strong>
-                {student.creditScore} → {Math.min(850, student.creditScore + 5)} (+5 pts)
+                {student.creditScore} → {Math.min(1200, student.creditScore + 5)} (+5 pts)
               </strong>
             </div>
           </div>

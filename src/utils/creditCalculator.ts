@@ -1,5 +1,8 @@
 import { CreditTier, TeacherSettings } from '../types';
 
+export const MIN_CREDIT_SCORE = 300;
+export const MAX_CREDIT_SCORE = 1200;
+
 export const DEFAULT_TEACHER_SETTINGS: TeacherSettings = {
   startingBalance: 150,
   monthlyPayment: 482,
@@ -10,7 +13,7 @@ export const DEFAULT_TEACHER_SETTINGS: TeacherSettings = {
   wordValue: 5, // $5 per word in book
   phrasalVerbValue: 50, // $50 per phrasal verb
   startingLoanLimit: 50, // starts at $50
-  maxLoanCap: 1000, // up to $1000
+  maxLoanCap: 3000, // up to $3000 for Sovereign Polyglot (1100+)
   punctualityScoreBoost: 15,
   decoratedPresentationScoreBoost: 35,
   lateDelayScorePenalty: 25,
@@ -76,6 +79,30 @@ export const CREDIT_TIERS: CreditTier[] = [
     badgeColor: 'text-cyan-200',
     badgeBg: 'bg-cyan-950/70 border-cyan-400/50',
     cardLabel: 'DIAMOND BLACK RESERVE',
+  },
+  {
+    name: 'Master Scholar',
+    minScore: 880,
+    maxLoanLimit: 1500,
+    badgeColor: 'text-indigo-200',
+    badgeBg: 'bg-indigo-950/70 border-indigo-400/50',
+    cardLabel: 'MASTER SCHOLAR',
+  },
+  {
+    name: 'Grand Legend',
+    minScore: 980,
+    maxLoanLimit: 2000,
+    badgeColor: 'text-fuchsia-200',
+    badgeBg: 'bg-fuchsia-950/70 border-fuchsia-400/50',
+    cardLabel: 'GRAND LEGEND',
+  },
+  {
+    name: 'Sovereign Polyglot',
+    minScore: 1100,
+    maxLoanLimit: 3000,
+    badgeColor: 'text-rose-200',
+    badgeBg: 'bg-rose-950/70 border-rose-400/50',
+    cardLabel: 'SOVEREIGN BLACK',
   },
 ];
 

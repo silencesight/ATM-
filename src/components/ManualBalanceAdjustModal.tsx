@@ -94,7 +94,7 @@ export const ManualBalanceAdjustModal: React.FC<ManualBalanceAdjustModalProps> =
   const isExceedingBalance = activeTab === 'decrease' && amount > currentBalance;
 
   const currentScore = currentStudent.creditScore;
-  const newScore = Math.max(300, Math.min(850, currentScore + creditChange));
+  const newScore = Math.max(300, Math.min(1200, currentScore + creditChange));
 
   const handlePresetSelect = (preset: {
     label: string;

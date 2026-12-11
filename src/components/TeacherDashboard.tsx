@@ -552,7 +552,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
   };
 
   const avgTier = getCreditTier(avgCreditScore);
-  const scoreGaugeDash = Math.round((Math.min(850, Math.max(300, avgCreditScore)) / 850) * 175.9);
+  const scoreGaugeDash = Math.round((Math.min(1200, Math.max(300, avgCreditScore)) / 1200) * 175.9);
 
   return (
     <div className="space-y-7">
@@ -882,7 +882,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                   {avgCreditScore}
                 </h3>
                 <span className="text-xs font-mono text-tertiary-fixed-dim font-semibold">
-                  / 850 FICO-ESL
+                  / 1200 FICO-ESL
                 </span>
               </div>
               <p className="text-xs text-on-surface-variant mt-2 flex items-center gap-1.5">
@@ -916,7 +916,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 />
               </svg>
               <span className="absolute text-[10px] font-mono font-bold text-tertiary-fixed-dim">
-                {Math.round((avgCreditScore / 850) * 100)}%
+                {Math.round((avgCreditScore / 1200) * 100)}%
               </span>
             </div>
           </div>
@@ -1131,7 +1131,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                 <input
                   type="number"
                   min={300}
-                  max={850}
+                  max={1200}
                   value={newScore}
                   onChange={(e) => setNewScore(Number(e.target.value))}
                   className="w-full px-2.5 py-2 glass-well rounded-xl text-on-surface text-sm font-mono focus:outline-none"
@@ -1766,6 +1766,33 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                       </span>
                     </div>
                   </div>
+
+                  {/* Weekly Streak & Active Lucky Draw Classroom Perks */}
+                  {(student.loginStreak || (student.classroomPerks && student.classroomPerks.length > 0)) && (
+                    <div className="glass-well rounded-2xl px-3 py-2 space-y-1.5 text-[10.5px] font-mono border border-amber-400/20 bg-amber-500/5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-amber-300 font-bold">
+                          🔥 Mon–Fri Streak: Day {student.loginStreak?.consecutiveDays || 0}/5
+                        </span>
+                        <span className="text-on-surface-variant">
+                          {student.creditScore > 800 ? 'VIP (>800)' : 'Standard'}
+                        </span>
+                      </div>
+                      {student.classroomPerks && student.classroomPerks.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {student.classroomPerks.slice(0, 4).map((perk) => (
+                            <span
+                              key={perk.id}
+                              className="px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[9.5px] font-bold"
+                              title={`Awarded ${new Date(perk.awardedAt).toLocaleDateString()}`}
+                            >
+                              🎟️ {perk.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-4 gap-1.5 pt-1">
                     <button

@@ -58,6 +58,8 @@ import {
   StoreRedemptionAllocation,
   P2PTransferRecord,
   DrawingCategory,
+  SpecialLuckyDrawPrizeId,
+  StreakLuckyDrawPrizeId,
 } from '../../types';
 import {
   getCreditTier,
@@ -80,12 +82,15 @@ import { LeaderboardAndShowcase } from '../LeaderboardAndShowcase';
 import { DrawingEventModal } from '../DrawingEventModal';
 import { UnoArenaView } from './UnoArenaView';
 import { ChessArenaView } from './ChessArenaView';
+import { StreakAndLuckyDrawPanel } from './StreakAndLuckyDrawPanel';
 import {
   subscribeToGamesPresence,
   OnlineGameStudent,
 } from '../../services/gamesPresence';
 import {
   DRAWING_EVENT_REWARD,
+  SPECIAL_LUCKY_DRAW_OPTIONS,
+  STREAK_LUCKY_DRAW_OPTIONS,
   formatLeaderboardShortName,
   getActiveDrawingEventCycle,
   getAssignedDrawingCategory,
@@ -1326,6 +1331,80 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
   const avatarFileInputRef = useRef<HTMLInputElement>(null);
 
+  const handleClaimLoginStreak = async (
+    weekId: string,
+    dateKey: string,
+    prevWeekdayKey: string | null
+  ) => {
+    if (!currentStudent) return;
+    const res = await dispatchStudentAction(
+      {
+        id: `streak_${dateKey}_${currentStudent.id}`,
+        type: 'CLAIM_LOGIN_STREAK',
+        studentId: currentStudent.id,
+        weekId,
+        dateKey,
+        prevWeekdayKey,
+        createdAt: new Date().toISOString(),
+      },
+      cloudState
+    );
+    if (res.updatedState) {
+      setCloudState(res.updatedState);
+    }
+    triggerToast(
+      'success',
+      'Weekly Streak Checked In! 🔥',
+      'Your Monday–Friday login streak reward has been credited.'
+    );
+  };
+
+  const handleSpinStreakLuckyDraw = async (prizeId: StreakLuckyDrawPrizeId) => {
+    if (!currentStudent) return;
+    const prize = STREAK_LUCKY_DRAW_OPTIONS.find((p) => p.id === prizeId);
+    const res = await dispatchStudentAction(
+      {
+        id: `streak_spin_${Date.now()}_${currentStudent.id}`,
+        type: 'SPIN_STREAK_LUCKY_DRAW',
+        studentId: currentStudent.id,
+        prizeId,
+        createdAt: new Date().toISOString(),
+      },
+      cloudState
+    );
+    if (res.updatedState) {
+      setCloudState(res.updatedState);
+    }
+    triggerToast(
+      'success',
+      'VIP Streak Lucky Draw Won! 🎡',
+      `You won ${prize?.emoji || '🎁'} ${prize?.label || prizeId}!`
+    );
+  };
+
+  const handleRedeemSpecialLuckyDraw = async (prizeId: SpecialLuckyDrawPrizeId) => {
+    if (!currentStudent) return;
+    const prize = SPECIAL_LUCKY_DRAW_OPTIONS.find((p) => p.id === prizeId);
+    const res = await dispatchStudentAction(
+      {
+        id: `special_draw_${currentStudent.id}`,
+        type: 'REDEEM_SPECIAL_LUCKY_DRAW',
+        studentId: currentStudent.id,
+        prizeId,
+        createdAt: new Date().toISOString(),
+      },
+      cloudState
+    );
+    if (res.updatedState) {
+      setCloudState(res.updatedState);
+    }
+    triggerToast(
+      'success',
+      'Special 1-Time Lucky Draw Redeemed! ✨',
+      `You won ${prize?.emoji || '🎁'} ${prize?.label || prizeId}!`
+    );
+  };
+
   const handleSelectPresetAvatar = async (presetId: string) => {
     if (!currentStudent) return;
     const res = await dispatchStudentAction(
@@ -2036,7 +2115,7 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
                         FICO Credit Score
                       </span>
                       <span className="text-2xl font-mono font-extrabold text-primary-container mt-1 block">
-                        {currentStudent.creditScore} <span className="text-xs font-normal">/850</span>
+                        {currentStudent.creditScore} <span className="text-xs font-normal">/1200</span>
                       </span>
                       <span className="text-[11px] font-mono text-on-surface-variant">
                         Max Loan: E$ {currentStudent.maxLoanLimit}
@@ -2204,6 +2283,14 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
                 )}
               </div>
             </div>
+
+            {/* Weekly Mon-Fri Login Streak & Lucky Draws */}
+            <StreakAndLuckyDrawPanel
+              student={currentStudent}
+              onClaimStreak={handleClaimLoginStreak}
+              onSpinStreakLuckyDraw={handleSpinStreakLuckyDraw}
+              onRedeemSpecialLuckyDraw={handleRedeemSpecialLuckyDraw}
+            />
 
             {/* End-of-Month Salary Countdown */}
             <MonthlySalaryCountdown student={currentStudent} settings={settings} />

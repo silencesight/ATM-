@@ -13,7 +13,16 @@ import {
   DrawingCategory,
   CardTier,
   MascotConfig,
+  SpecialLuckyDrawPrizeId,
+  StreakLuckyDrawPrizeId,
+  StudentClassroomPerk,
 } from '../types';
+import {
+  STANDARD_STREAK_REWARDS,
+  VIP_STREAK_REWARDS,
+  STREAK_LUCKY_DRAW_OPTIONS,
+  SPECIAL_LUCKY_DRAW_OPTIONS,
+} from '../utils/studentFormatters';
 
 export interface CloudClassroomState {
   version: number;
@@ -146,6 +155,29 @@ export type StudentActionPayload =
       type: 'UPDATE_MASCOT';
       studentId: string;
       mascot: MascotConfig;
+      createdAt: string;
+    }
+  | {
+      id: string;
+      type: 'CLAIM_LOGIN_STREAK';
+      studentId: string;
+      weekId: string;
+      dateKey: string;
+      prevWeekdayKey: string | null;
+      createdAt: string;
+    }
+  | {
+      id: string;
+      type: 'SPIN_STREAK_LUCKY_DRAW';
+      studentId: string;
+      prizeId: StreakLuckyDrawPrizeId;
+      createdAt: string;
+    }
+  | {
+      id: string;
+      type: 'REDEEM_SPECIAL_LUCKY_DRAW';
+      studentId: string;
+      prizeId: SpecialLuckyDrawPrizeId;
       createdAt: string;
     };
 
@@ -1094,6 +1126,257 @@ export function applyStudentActionToState(
         },
       };
     });
+    return {
+      ...state,
+      updatedAt: new Date().toISOString(),
+      students: updatedStudents,
+    };
+  }
+
+  if (action.type === 'CLAIM_LOGIN_STREAK') {
+    const nowIso = action.createdAt || new Date().toISOString();
+    const updatedStudents = state.students.map((s) => {
+      if (s.id !== action.studentId) return s;
+      const existing = s.loginStreak;
+      if (
+        existing &&
+        (existing.lastCheckInDate === action.dateKey ||
+          existing.claimedDates?.includes(action.dateKey))
+      ) {
+        return s;
+      }
+
+      const isContinuingWeek =
+        Boolean(existing) &&
+        existing!.weekId === action.weekId &&
+        Boolean(action.prevWeekdayKey) &&
+        existing!.lastCheckInDate === action.prevWeekdayKey;
+
+      const nextDay = isContinuingWeek
+        ? Math.min(5, (existing?.consecutiveDays || 0) + 1)
+        : 1;
+      const tier: 'standard' | 'vip' = s.creditScore > 800 ? 'vip' : 'standard';
+
+      let cashEarned = 0;
+      let pendingSpin = false;
+      if (tier === 'vip') {
+        if (nextDay <= 4) {
+          cashEarned = VIP_STREAK_REWARDS[nextDay - 1] || 0;
+        } else {
+          pendingSpin = true;
+        }
+      } else {
+        cashEarned = STANDARD_STREAK_REWARDS[nextDay - 1] || 0;
+      }
+
+      const nextBalance = s.currentBalance + cashEarned;
+      const disclaimer: BalanceDisclaimerNotice = {
+        id: `disc-streak-${action.dateKey}-${s.id}`,
+        studentId: s.id,
+        previousBalance: s.currentBalance,
+        newBalance: nextBalance,
+        delta: cashEarned,
+        reason: pendingSpin
+          ? `🔥 Day 5 VIP Streak Complete (>800 FICO)! Unlocked 1 Streak Lucky Draw Spin!`
+          : `🔥 Mon–Fri Login Streak Day ${nextDay}/5 (${tier === 'vip' ? 'VIP >800' : 'Standard'}): +E$${cashEarned}`,
+        category: 'reward',
+        createdAt: nowIso,
+      };
+
+      const ledgerEntry =
+        cashEarned > 0
+          ? [
+              {
+                id: `led-streak-${action.dateKey}-${s.id}`,
+                ts: nowIso,
+                kind: 'reward' as const,
+                amount: cashEarned,
+                balanceAfter: nextBalance,
+                label: `Mon–Fri Streak Day ${nextDay}/5`,
+              },
+            ]
+          : [];
+
+      return {
+        ...s,
+        currentBalance: nextBalance,
+        loginStreak: {
+          weekId: action.weekId,
+          consecutiveDays: nextDay,
+          lastCheckInDate: action.dateKey,
+          claimedDates: isContinuingWeek
+            ? [...(existing?.claimedDates || []), action.dateKey]
+            : [action.dateKey],
+          tier,
+          pendingStreakLuckySpin: pendingSpin || existing?.pendingStreakLuckySpin || false,
+          lastSpinPrize: isContinuingWeek ? existing?.lastSpinPrize : undefined,
+        },
+        disclaimers: [
+          disclaimer,
+          ...(s.disclaimers || []).filter((d) => d.id !== disclaimer.id),
+        ],
+        walletLedger: [...ledgerEntry, ...(s.walletLedger || [])].slice(0, 120),
+      };
+    });
+
+    return {
+      ...state,
+      updatedAt: new Date().toISOString(),
+      students: updatedStudents,
+    };
+  }
+
+  if (action.type === 'SPIN_STREAK_LUCKY_DRAW') {
+    const nowIso = action.createdAt || new Date().toISOString();
+    const prize = STREAK_LUCKY_DRAW_OPTIONS.find((p) => p.id === action.prizeId);
+    if (!prize) return state;
+
+    const updatedStudents = state.students.map((s) => {
+      if (s.id !== action.studentId) return s;
+      if (!s.loginStreak?.pendingStreakLuckySpin) return s;
+
+      const nextBalance = s.currentBalance + prize.cashAmount;
+      const newPerk: StudentClassroomPerk[] = prize.isPerk
+        ? [
+            {
+              id: `perk-${Date.now()}-${s.id}`,
+              source: 'streak_lucky_draw',
+              prizeId: prize.id,
+              label: prize.label,
+              awardedAt: nowIso,
+            },
+          ]
+        : [];
+
+      const disclaimer: BalanceDisclaimerNotice = {
+        id: `disc-streak-spin-${action.id}`,
+        studentId: s.id,
+        previousBalance: s.currentBalance,
+        newBalance: nextBalance,
+        delta: prize.cashAmount,
+        reason: `🎡 Day-5 VIP Streak Lucky Draw Won: ${prize.emoji} ${prize.label}!`,
+        category: 'reward',
+        createdAt: nowIso,
+      };
+
+      const ledgerEntry =
+        prize.cashAmount > 0
+          ? [
+              {
+                id: `led-streak-spin-${action.id}`,
+                ts: nowIso,
+                kind: 'reward' as const,
+                amount: prize.cashAmount,
+                balanceAfter: nextBalance,
+                label: `Streak Lucky Draw: ${prize.label}`,
+              },
+            ]
+          : [];
+
+      return {
+        ...s,
+        currentBalance: nextBalance,
+        loginStreak: {
+          ...s.loginStreak,
+          pendingStreakLuckySpin: false,
+          lastSpinPrize: `${prize.emoji} ${prize.label}`,
+        },
+        classroomPerks: [...newPerk, ...(s.classroomPerks || [])],
+        disclaimers: [
+          disclaimer,
+          ...(s.disclaimers || []).filter((d) => d.id !== disclaimer.id),
+        ],
+        walletLedger: [...ledgerEntry, ...(s.walletLedger || [])].slice(0, 120),
+      };
+    });
+
+    return {
+      ...state,
+      updatedAt: new Date().toISOString(),
+      students: updatedStudents,
+    };
+  }
+
+  if (action.type === 'REDEEM_SPECIAL_LUCKY_DRAW') {
+    const nowIso = action.createdAt || new Date().toISOString();
+    const prize = SPECIAL_LUCKY_DRAW_OPTIONS.find((p) => p.id === action.prizeId);
+    if (!prize) return state;
+
+    const updatedStudents = state.students.map((s) => {
+      if (s.id !== action.studentId) return s;
+      if (s.specialLuckyDrawClaimed) return s;
+
+      const standardBase =
+        s.paymentFrequency === 'monthly'
+          ? state.settings.monthlyPayment || 482
+          : state.settings.bimonthlyPayment || 241;
+      const currentSalary =
+        typeof s.customSalaryAmount === 'number' && s.customSalaryAmount > 0
+          ? s.customSalaryAmount
+          : standardBase;
+
+      const isRaise = prize.salaryRaiseAmount > 0;
+      const nextSalary = isRaise ? currentSalary + prize.salaryRaiseAmount : s.customSalaryAmount;
+
+      const newRaiseHistory = isRaise
+        ? [
+            {
+              id: `raise-lucky-${action.id}`,
+              studentId: s.id,
+              studentName: s.name,
+              previousSalary: currentSalary,
+              newSalary: currentSalary + prize.salaryRaiseAmount,
+              raiseAmount: prize.salaryRaiseAmount,
+              reason: '1-Time Special Lucky Draw Prize',
+              grantedBy: 'Special Lucky Draw',
+              timestamp: nowIso,
+            },
+            ...(s.salaryRaisesHistory || []),
+          ]
+        : s.salaryRaisesHistory;
+
+      const newPerk: StudentClassroomPerk[] = !isRaise
+        ? [
+            {
+              id: `perk-special-${action.id}`,
+              source: 'special_lucky_draw',
+              prizeId: prize.id,
+              label: prize.label,
+              awardedAt: nowIso,
+            },
+          ]
+        : [];
+
+      const disclaimer: BalanceDisclaimerNotice = {
+        id: `disc-special-draw-${action.id}`,
+        studentId: s.id,
+        previousBalance: s.currentBalance,
+        newBalance: s.currentBalance,
+        delta: 0,
+        reason: isRaise
+          ? `💎 1-Time Special Lucky Draw: +E$${prize.salaryRaiseAmount} Salary Raise! New salary: E$${nextSalary}`
+          : `🎁 1-Time Special Lucky Draw: Won "${prize.label}" pass!`,
+        category: 'reward',
+        createdAt: nowIso,
+      };
+
+      return {
+        ...s,
+        customSalaryAmount: nextSalary,
+        salaryRaisesHistory: newRaiseHistory,
+        specialLuckyDrawClaimed: {
+          prizeId: prize.id,
+          label: prize.label,
+          claimedAt: nowIso,
+        },
+        classroomPerks: [...newPerk, ...(s.classroomPerks || [])],
+        disclaimers: [
+          disclaimer,
+          ...(s.disclaimers || []).filter((d) => d.id !== disclaimer.id),
+        ],
+      };
+    });
+
     return {
       ...state,
       updatedAt: new Date().toISOString(),

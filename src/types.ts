@@ -198,6 +198,41 @@ export interface FeaturedDrawingWinner {
   teacherNote?: string;
 }
 
+export type StreakLuckyDrawPrizeId =
+  | 'cash_500'
+  | 'cash_1000'
+  | 'cash_2000'
+  | 'skip_hw_1'
+  | 'skip_hw_2'
+  | 'cash_10'
+  | 'cash_20';
+
+export type SpecialLuckyDrawPrizeId =
+  | 'wed_no_hw'
+  | 'two_pts_every_lesson'
+  | 'thu_no_hw'
+  | 'one_pt_every_lesson'
+  | 'salary_raise_2000';
+
+export interface StudentClassroomPerk {
+  id: string;
+  source: 'streak_lucky_draw' | 'special_lucky_draw';
+  prizeId: string;
+  label: string;
+  awardedAt: string;
+  consumed?: boolean;
+}
+
+export interface StudentLoginStreak {
+  weekId: string; // Monday's YYYY-MM-DD for this Mon-Fri week
+  consecutiveDays: number; // 0..5
+  lastCheckInDate: string; // YYYY-MM-DD
+  claimedDates: string[]; // YYYY-MM-DD dates claimed this week
+  tier: 'standard' | 'vip'; // standard <= 800 creditScore, vip > 800 creditScore
+  pendingStreakLuckySpin?: boolean;
+  lastSpinPrize?: string;
+}
+
 export const APP_CLIENT_VERSION = '4.2.0';
 
 export type CardTier = 'common' | 'simple' | 'rare' | 'shiny' | 'epic' | 'legendary';
@@ -482,6 +517,15 @@ export interface Student {
   walletLedger?: WalletLedgerEntry[];
   lastRaiseRequestAt?: string;
   processedSaleIds?: string[];
+
+  // Weekly Mon-Fri Login Streak & Lucky Draws
+  loginStreak?: StudentLoginStreak;
+  specialLuckyDrawClaimed?: {
+    prizeId: SpecialLuckyDrawPrizeId;
+    label: string;
+    claimedAt: string;
+  };
+  classroomPerks?: StudentClassroomPerk[];
 }
 
 export interface SalaryRaiseRecord {

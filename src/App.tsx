@@ -177,6 +177,7 @@ export default function App() {
         return {
           ...DEFAULT_TEACHER_SETTINGS,
           ...parsed,
+          maxLoanCap: !parsed.maxLoanCap || parsed.maxLoanCap === 1000 ? 3000 : parsed.maxLoanCap,
           cloudDatabaseUrl: normalizeSupabaseUrl(
             parsed.cloudDatabaseUrl || DEFAULT_SUPABASE_URL
           ),
@@ -1322,7 +1323,7 @@ export default function App() {
 
     const prevLimit = student.maxLoanLimit;
     const oldScore = student.creditScore;
-    const newScore = Math.min(850, Math.max(300, oldScore + (creditScoreBonus || 0)));
+    const newScore = Math.min(1200, Math.max(300, oldScore + (creditScoreBonus || 0)));
 
     const raiseRecord: CreditLimitRaiseTransaction = {
       id: `raise_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -1379,7 +1380,7 @@ export default function App() {
         : baseStandard;
 
     const oldScore = student.creditScore;
-    const newScore = Math.min(850, Math.max(300, oldScore + (creditScoreBonus || 0)));
+    const newScore = Math.min(1200, Math.max(300, oldScore + (creditScoreBonus || 0)));
     const raiseDelta = newSalary - prevSalary;
 
     const raiseRecord: SalaryRaiseRecord = {
@@ -1542,7 +1543,7 @@ export default function App() {
     // Credit score bonus on store purchase (+5 points, capped at 850)
     const scoreBonus = 5;
     const oldScore = student.creditScore;
-    const newScore = Math.min(850, oldScore + scoreBonus);
+    const newScore = Math.min(1200, oldScore + scoreBonus);
 
     const qty = storeDetails?.quantity || 1;
 
@@ -1643,7 +1644,7 @@ export default function App() {
     const newBalance = student.currentBalance - totalAmount;
     const scoreBonus = Math.min(25, 5 * cartItems.length); // +5 per item type up to 25
     const oldScore = student.creditScore;
-    const newScore = Math.min(850, oldScore + scoreBonus);
+    const newScore = Math.min(1200, oldScore + scoreBonus);
 
     // Decrement stock for all cart items
     setStoreCatalog((prevCatalog) =>
@@ -1733,7 +1734,7 @@ export default function App() {
     const prevBalance = student.currentBalance;
     const newBalance = type === 'increase' ? prevBalance + amount : prevBalance - amount;
     const oldScore = student.creditScore;
-    const newScore = Math.max(300, Math.min(850, oldScore + creditScoreChange));
+    const newScore = Math.max(300, Math.min(1200, oldScore + creditScoreChange));
 
     const adjustmentTx: BalanceAdjustmentTransaction = {
       id: `adj_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -2175,7 +2176,7 @@ export default function App() {
             punctualCount += 1;
           }
 
-          const newScore = Math.min(850, Math.max(300, student.creditScore + scoreDelta));
+          const newScore = Math.min(1200, Math.max(300, student.creditScore + scoreDelta));
           const tier = getCreditTier(newScore);
           const newMaxLimit = isFullyPaid
             ? Math.min(settings.maxLoanCap, Math.max(student.maxLoanLimit + 50, tier.maxLoanLimit))
@@ -2324,7 +2325,7 @@ export default function App() {
           punctualCount += 1;
         }
 
-        const newScore = Math.min(850, Math.max(300, student.creditScore + scoreDelta));
+        const newScore = Math.min(1200, Math.max(300, student.creditScore + scoreDelta));
         const tier = getCreditTier(newScore);
 
         // Gradually increase max loan limit up to $1,000 based on tier / history
@@ -2425,7 +2426,7 @@ export default function App() {
     const newBalance = student.currentBalance + amount;
     const newScore =
       creditScoreDelta !== 0
-        ? Math.min(850, Math.max(300, student.creditScore + creditScoreDelta))
+        ? Math.min(1200, Math.max(300, student.creditScore + creditScoreDelta))
         : student.creditScore;
 
     const rewardTransaction: EnglishRewardTransaction = {
@@ -2769,7 +2770,7 @@ export default function App() {
         if (student.id !== claim.studentId) return student;
         const prevBalance = student.currentBalance;
         const newBalance = prevBalance + reward;
-        const newScore = Math.min(850, Math.max(300, student.creditScore + scoreBonus));
+        const newScore = Math.min(1200, Math.max(300, student.creditScore + scoreBonus));
         const reasonText = `Contract Completed: "${contract.title}"${
           teacherFeedback ? ` (${teacherFeedback})` : ''
         }`;
@@ -2979,7 +2980,7 @@ export default function App() {
         if (s.id !== student.id) return s;
         const prevBalance = s.currentBalance;
         const newBalance = prevBalance + reward;
-        const newScore = Math.min(850, Math.max(300, s.creditScore + scoreBonus));
+        const newScore = Math.min(1200, Math.max(300, s.creditScore + scoreBonus));
         const reasonText = `Contract Completed (Face-to-Face): "${contract.title}"`;
 
         const adjustmentTx: BalanceAdjustmentTransaction = {
@@ -3322,7 +3323,7 @@ export default function App() {
               punctualCount += 1;
             }
 
-            const newScore = Math.min(850, Math.max(300, student.creditScore + scoreDelta));
+            const newScore = Math.min(1200, Math.max(300, student.creditScore + scoreDelta));
             const tier = getCreditTier(newScore);
             const newMaxLimit = isFullyPaid
               ? Math.min(settings.maxLoanCap, Math.max(student.maxLoanLimit + 50, tier.maxLoanLimit))
@@ -3405,7 +3406,7 @@ export default function App() {
         const newBalance = Math.max(0, prevBalance - totalCost);
         const totalItemsQty = storeData.items.reduce((a, b) => a + b.quantity, 0);
         const scoreBonus = Math.min(25, 5 * storeData.items.length);
-        const newScore = Math.min(850, student.creditScore + scoreBonus);
+        const newScore = Math.min(1200, student.creditScore + scoreBonus);
 
         // Decrement catalog stock
         setStoreCatalog((prevCat) =>

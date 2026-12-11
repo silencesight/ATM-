@@ -265,7 +265,7 @@ export const BulkAddStudentsModal: React.FC<BulkAddStudentsModalProps> = ({
                 <input
                   type="number"
                   min={300}
-                  max={850}
+                  max={1200}
                   value={startingScore}
                   onChange={(e) => setStartingScore(Number(e.target.value) || 600)}
                   className="w-full px-2.5 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-xs text-white"

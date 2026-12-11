@@ -145,7 +145,7 @@ export const EnglishDailyDollarsSection: React.FC<EnglishDailyDollarsSectionProp
     : 0;
 
   const projectedScore = selectedStudent
-    ? Math.max(300, Math.min(850, selectedStudent.creditScore + scoreDelta))
+    ? Math.max(300, Math.min(1200, selectedStudent.creditScore + scoreDelta))
     : 600;
 
   const tier = selectedStudent ? getCreditTier(selectedStudent.creditScore) : null;
@@ -476,7 +476,7 @@ export const EnglishDailyDollarsSection: React.FC<EnglishDailyDollarsSectionProp
                   3. Credit Score Merit Delta (FICO Trajectory)
                 </label>
                 <span className="text-[11px] font-mono text-primary-container font-bold">
-                  Projected Score: {projectedScore} / 850
+                  Projected Score: {projectedScore} / 1200
                 </span>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">

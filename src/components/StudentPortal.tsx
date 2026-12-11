@@ -189,7 +189,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
   const ficoPercent = Math.min(
     100,
-    Math.max(5, Math.round(((student.creditScore - 300) / (850 - 300)) * 100))
+    Math.max(5, Math.round(((student.creditScore - 300) / (1200 - 300)) * 100))
   );
 
   return (
@@ -743,7 +743,7 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
 
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-mono font-bold text-tertiary-fixed-dim glass-well px-3 py-1 rounded-full">
-                    {student.creditScore} / 850 PTS
+                    {student.creditScore} / 1200 PTS
                   </span>
                   {onGrantCreditLimitRaise && (
                     <button
@@ -771,9 +771,9 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
                   <span>
                     {nextTier
                       ? `${nextTier.minScore - student.creditScore} PTS to ${nextTier.name} (E$${nextTier.maxLoanLimit} Cap)`
-                      : 'Maximum Diamond Polyglot Tier Achieved!'}
+                      : 'Maximum Sovereign Polyglot Tier Achieved!'}
                   </span>
-                  <span>850 (Diamond)</span>
+                  <span>1200 (Sovereign)</span>
                 </div>
               </div>
 

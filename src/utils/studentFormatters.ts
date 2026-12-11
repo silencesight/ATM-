@@ -4,6 +4,8 @@ import {
   CustomBadgeColor,
   DrawingCategory,
   FeaturedDrawingWinner,
+  SpecialLuckyDrawPrizeId,
+  StreakLuckyDrawPrizeId,
   Student,
   StudentCustomBadge,
   TeacherSettings,
@@ -534,4 +536,129 @@ export function getActiveFeaturedDrawings(
       return !Number.isNaN(exp) && exp > nowMs;
     })
     .slice(0, 2);
+}
+
+// ============================================================================
+// WEEKLY MON-FRI LOGIN STREAK & TWO SEPARATE LUCKY DRAWS
+// ============================================================================
+
+export const STANDARD_STREAK_REWARDS = [50, 100, 150, 200, 500] as const;
+export const VIP_STREAK_REWARDS = [100, 200, 300, 400] as const; // Day 5 = Streak Lucky Draw Spin
+
+export interface StreakLuckyDrawOption {
+  id: StreakLuckyDrawPrizeId;
+  label: string;
+  emoji: string;
+  cashAmount: number;
+  isPerk: boolean;
+  colorClass: string;
+}
+
+export const STREAK_LUCKY_DRAW_OPTIONS: StreakLuckyDrawOption[] = [
+  { id: 'cash_500', label: 'E$500 Cash', emoji: '💵', cashAmount: 500, isPerk: false, colorClass: 'from-emerald-500 to-teal-500' },
+  { id: 'cash_1000', label: 'E$1,000 Cash', emoji: '💰', cashAmount: 1000, isPerk: false, colorClass: 'from-amber-400 to-orange-500' },
+  { id: 'cash_2000', label: 'E$2,000 Jackpot', emoji: '🏆', cashAmount: 2000, isPerk: false, colorClass: 'from-yellow-300 to-amber-500' },
+  { id: 'skip_hw_1', label: '1 Skip Homework', emoji: '📝', cashAmount: 0, isPerk: true, colorClass: 'from-cyan-500 to-blue-500' },
+  { id: 'skip_hw_2', label: '2 Skip Homework', emoji: '📚', cashAmount: 0, isPerk: true, colorClass: 'from-purple-500 to-indigo-500' },
+  { id: 'cash_10', label: 'E$10 Bonus', emoji: '🪙', cashAmount: 10, isPerk: false, colorClass: 'from-slate-500 to-slate-600' },
+  { id: 'cash_20', label: 'E$20 Bonus', emoji: '✨', cashAmount: 20, isPerk: false, colorClass: 'from-sky-500 to-indigo-500' },
+];
+
+export interface SpecialLuckyDrawOption {
+  id: SpecialLuckyDrawPrizeId;
+  label: string;
+  emoji: string;
+  salaryRaiseAmount: number;
+  description: string;
+  colorClass: string;
+}
+
+export const SPECIAL_LUCKY_DRAW_OPTIONS: SpecialLuckyDrawOption[] = [
+  {
+    id: 'wed_no_hw',
+    label: 'Wednesday of No Homework',
+    emoji: '🎉',
+    salaryRaiseAmount: 0,
+    description: 'Enjoy a homework-free Wednesday pass!',
+    colorClass: 'from-cyan-500 to-blue-600',
+  },
+  {
+    id: 'two_pts_every_lesson',
+    label: '2 Points in Every Lesson',
+    emoji: '🌟',
+    salaryRaiseAmount: 0,
+    description: '+2 bonus points in every lesson!',
+    colorClass: 'from-amber-400 to-orange-500',
+  },
+  {
+    id: 'thu_no_hw',
+    label: 'Thursday of No Homework',
+    emoji: '🛋️',
+    salaryRaiseAmount: 0,
+    description: 'Enjoy a homework-free Thursday pass!',
+    colorClass: 'from-emerald-500 to-teal-600',
+  },
+  {
+    id: 'one_pt_every_lesson',
+    label: '1 Point in Every Lesson',
+    emoji: '✨',
+    salaryRaiseAmount: 0,
+    description: '+1 bonus point in every lesson!',
+    colorClass: 'from-indigo-500 to-purple-600',
+  },
+  {
+    id: 'salary_raise_2000',
+    label: 'E$2,000 Salary Raise',
+    emoji: '💎',
+    salaryRaiseAmount: 2000,
+    description: 'Permanent +E$2,000 added to your salary!',
+    colorClass: 'from-fuchsia-500 to-rose-500',
+  },
+];
+
+function toLocalDateKey(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+/**
+ * Returns local Mon-Fri streak context:
+ * - isWeekday: true for Mon (1) .. Fri (5), false for Sat/Sun
+ * - weekId: Monday's YYYY-MM-DD
+ * - dateKey: today's YYYY-MM-DD
+ * - prevWeekdayKey: previous weekday YYYY-MM-DD (null on Monday)
+ */
+export function getWeekdayStreakContext(now: Date = new Date()): {
+  isWeekday: boolean;
+  dayIndex: number; // 1=Mon..5=Fri, 0=Sun, 6=Sat
+  dateKey: string;
+  prevWeekdayKey: string | null;
+  weekId: string;
+} {
+  const day = now.getDay(); // 0=Sun, 1=Mon..5=Fri, 6=Sat
+  const isWeekday = day >= 1 && day <= 5;
+  const dateKey = toLocalDateKey(now);
+
+  // Calculate Monday of this week
+  const monday = new Date(now);
+  const diffToMonday = day === 0 ? -6 : 1 - day;
+  monday.setDate(now.getDate() + diffToMonday);
+  const weekId = toLocalDateKey(monday);
+
+  let prevWeekdayKey: string | null = null;
+  if (day >= 2 && day <= 5) {
+    const yesterday = new Date(now);
+    yesterday.setDate(now.getDate() - 1);
+    prevWeekdayKey = toLocalDateKey(yesterday);
+  }
+
+  return {
+    isWeekday,
+    dayIndex: day,
+    dateKey,
+    prevWeekdayKey,
+    weekId,
+  };
 }
