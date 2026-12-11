@@ -649,6 +649,7 @@ export interface TeacherSettings {
   cardsOpen?: boolean;
   tradingOpen?: boolean;
   minClientVersion?: string;
+  luckyDrawResetV2Done?: boolean;
   rateChangeNotification?: {
     id: string;
     updatedAt: string;

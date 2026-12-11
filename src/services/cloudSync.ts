@@ -1155,12 +1155,7 @@ export function applyStudentActionToState(
       const nextDay = isContinuingWeek
         ? Math.min(5, (existing?.consecutiveDays || 0) + 1)
         : 1;
-      const tier: 'standard' | 'vip' =
-        isContinuingWeek && existing?.tier
-          ? existing.tier
-          : s.creditScore > 810
-          ? 'vip'
-          : 'standard';
+      const tier: 'standard' | 'vip' = s.creditScore > 810 ? 'vip' : 'standard';
 
       let cashEarned = 0;
       let pendingSpin = false;

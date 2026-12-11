@@ -33,10 +33,14 @@ export const StreakAndLuckyDrawPanel: React.FC<StreakAndLuckyDrawPanelProps> = (
   const ctx = getWeekdayStreakContext();
   const streak = student.loginStreak;
   const isSameWeek = streak?.weekId === ctx.weekId;
-  const isVip =
-    isSameWeek && streak?.tier
-      ? streak.tier === 'vip'
-      : student.creditScore > 810;
+  const isVip = student.creditScore > 810;
+
+  const streakDrawHistory = (student.walletLedger || []).filter((entry) =>
+    entry.label.startsWith('Streak Lucky Draw:')
+  );
+  const streakPerkHistory = (student.classroomPerks || []).filter(
+    (p) => p.source === 'streak_lucky_draw'
+  );
   const alreadyClaimedToday =
     Boolean(streak) &&
     (streak!.lastCheckInDate === ctx.dateKey || streak!.claimedDates?.includes(ctx.dateKey));
@@ -244,6 +248,46 @@ export const StreakAndLuckyDrawPanel: React.FC<StreakAndLuckyDrawPanelProps> = (
               >
                 {isSpinningStreak ? 'Spinning...' : 'Spin Streak Lucky Draw! 🎡'}
               </button>
+            )}
+          </div>
+        )}
+
+        {/* VIP Streak Lucky Draw History (What You Won) */}
+        {(isVip || streakDrawHistory.length > 0 || streakPerkHistory.length > 0 || streak?.lastSpinPrize) && (
+          <div className="glass-well rounded-2xl p-3 border border-purple-400/25 space-y-1.5">
+            <p className="text-[11px] font-mono font-bold uppercase tracking-wider text-purple-200">
+              🏆 VIP Streak Lucky Draw Prizes Won
+            </p>
+            {streakDrawHistory.length === 0 &&
+            streakPerkHistory.length === 0 &&
+            !streak?.lastSpinPrize ? (
+              <p className="text-[11px] font-mono text-on-surface-variant">
+                Complete Mon–Fri Day 5 with &gt;810 credit score to spin and win your first VIP Lucky Draw prize!
+              </p>
+            ) : (
+              <div className="flex flex-wrap gap-1.5">
+                {streak?.lastSpinPrize && (
+                  <span className="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-amber-200 text-[11px] font-mono font-bold">
+                    Latest: {streak.lastSpinPrize}
+                  </span>
+                )}
+                {streakDrawHistory.map((h) => (
+                  <span
+                    key={h.id}
+                    className="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-emerald-200 text-[10.5px] font-mono"
+                  >
+                    {h.label.replace('Streak Lucky Draw: ', '')} ({new Date(h.ts).toLocaleDateString()})
+                  </span>
+                ))}
+                {streakPerkHistory.map((p) => (
+                  <span
+                    key={p.id}
+                    className="px-2.5 py-1 rounded-full bg-purple-500/20 border border-purple-400/40 text-purple-200 text-[10.5px] font-mono"
+                  >
+                    🎟️ {p.label} ({new Date(p.awardedAt).toLocaleDateString()})
+                  </span>
+                ))}
+              </div>
             )}
           </div>
         )}

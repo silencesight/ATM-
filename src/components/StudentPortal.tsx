@@ -505,6 +505,45 @@ export const StudentPortal: React.FC<StudentPortalProps> = ({
               </div>
 
               <CreditCardVisual student={student} settings={settings} interactive={true} />
+
+              {/* Power-Ups, Streak & VIP Lucky Draw History Below Credit Card */}
+              {(student.specialLuckyDrawUnlocked ||
+                student.loginStreak ||
+                (student.classroomPerks && student.classroomPerks.length > 0)) && (
+                <div className="glass-well rounded-2xl p-3.5 border border-purple-400/30 space-y-2 text-xs font-mono">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-amber-300 font-bold">
+                      🔥 Mon–Fri Streak: Day {student.loginStreak?.consecutiveDays || 0}/5
+                    </span>
+                    <span className="text-[10.5px] text-purple-200 font-bold">
+                      {student.creditScore > 810 ? 'VIP (>810)' : 'Standard (≤810)'}
+                    </span>
+                  </div>
+                  {student.loginStreak?.lastSpinPrize && (
+                    <p className="text-[11px] text-emerald-300 font-bold">
+                      🎡 VIP Streak Lucky Draw Won: {student.loginStreak.lastSpinPrize}
+                    </p>
+                  )}
+                  {(student.specialLuckyDrawUnlocked ||
+                    (student.classroomPerks && student.classroomPerks.length > 0)) && (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {student.specialLuckyDrawUnlocked && (
+                        <span className="px-2.5 py-1 rounded-xl bg-cyan-500/25 border border-cyan-400/50 text-cyan-100 text-[10.5px] font-bold">
+                          🎡 1x Store Lucky Draw Spin Ready!
+                        </span>
+                      )}
+                      {(student.classroomPerks || []).map((perk) => (
+                        <span
+                          key={perk.id}
+                          className="px-2.5 py-1 rounded-xl bg-purple-500/20 border border-purple-400/45 text-purple-100 text-[10.5px] font-bold"
+                        >
+                          🎟️ {perk.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Immediate Liquidity Advance Interactive Pod */}

@@ -95,6 +95,7 @@ import {
   getActiveDrawingEventCycle,
   getAssignedDrawingCategory,
   getUnoGemTier,
+  resetLegacyLuckyDrawData,
 } from '../../utils/studentFormatters';
 import {
   PRESET_BANK_AVATARS,
@@ -256,11 +257,17 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
     };
   }, []);
 
-  const students: Student[] = cloudState?.students || [];
+  const settings: TeacherSettings = cloudState?.settings || DEFAULT_TEACHER_SETTINGS;
+  const students: Student[] = useMemo(() => {
+    const raw = cloudState?.students || [];
+    if (!cloudState) return raw;
+    return cloudState.settings?.luckyDrawResetV2Done
+      ? raw
+      : resetLegacyLuckyDrawData(raw);
+  }, [cloudState]);
   const loans: Loan[] = cloudState?.loans || [];
   const storeCatalog: StoreItem[] = cloudState?.storeCatalog || [];
   const classrooms: Classroom[] = cloudState?.classrooms || [];
-  const settings: TeacherSettings = cloudState?.settings || DEFAULT_TEACHER_SETTINGS;
   const pendingRequests: PendingStudentRequest[] = cloudState?.pendingRequests || [];
   const contracts: ClassroomContract[] = cloudState?.contracts || [];
 
@@ -2100,6 +2107,34 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
                   <Printer className="w-4 h-4 text-cyan-400" />
                   <span>Lost Card? Print Replacement Card</span>
                 </button>
+
+                {/* Active Power-Ups & Store Lucky Draw Passes Below Credit Card */}
+                {(currentStudent.specialLuckyDrawUnlocked ||
+                  (currentStudent.classroomPerks && currentStudent.classroomPerks.length > 0)) && (
+                  <div className="glass-well rounded-2xl p-3.5 border border-cyan-400/35 bg-gradient-to-br from-cyan-500/10 to-purple-500/10 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[10.5px] font-mono uppercase tracking-wider font-extrabold text-cyan-200 flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+                        Active Power-Ups &amp; Passes
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {currentStudent.specialLuckyDrawUnlocked && (
+                        <span className="px-2.5 py-1 rounded-xl bg-gradient-to-r from-cyan-500/30 to-indigo-500/30 border border-cyan-300/60 text-cyan-100 text-[11px] font-mono font-extrabold animate-pulse">
+                          🎡 1x Store Lucky Draw Spin Ready!
+                        </span>
+                      )}
+                      {(currentStudent.classroomPerks || []).map((perk) => (
+                        <span
+                          key={perk.id}
+                          className="px-2.5 py-1 rounded-xl bg-purple-500/20 border border-purple-400/45 text-purple-100 text-[11px] font-mono font-bold"
+                        >
+                          🎟️ {perk.label}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Right 7 cols: Live Balance Telemetry & Quick Actions */}

@@ -662,3 +662,51 @@ export function getWeekdayStreakContext(now: Date = new Date()): {
     weekId,
   };
 }
+
+/**
+ * One-time cleanup: erases all Special Lucky Draw prizes and VIP Streak Lucky Draw
+ * spins/prizes won before the >810 / Store-only adjustment.
+ */
+export function resetLegacyLuckyDrawData(students: Student[]): Student[] {
+  return students.map((s) => {
+    const hadLuckyRaise = (s.salaryRaisesHistory || []).find((r) =>
+      r.id.startsWith('raise-lucky-')
+    );
+    let nextCustomSalary = s.customSalaryAmount;
+    if (hadLuckyRaise && typeof nextCustomSalary === 'number') {
+      nextCustomSalary = Math.max(0, nextCustomSalary - hadLuckyRaise.raiseAmount);
+      if (nextCustomSalary === hadLuckyRaise.previousSalary) {
+        // Restore cleanly; if it matches previousSalary keep it or leave undefined if standard
+        nextCustomSalary = hadLuckyRaise.previousSalary;
+      }
+    }
+
+    const nextStreak = s.loginStreak
+      ? {
+          ...s.loginStreak,
+          pendingStreakLuckySpin: false,
+          lastSpinPrize: undefined,
+        }
+      : undefined;
+
+    return {
+      ...s,
+      customSalaryAmount: nextCustomSalary,
+      salaryRaisesHistory: (s.salaryRaisesHistory || []).filter(
+        (r) => !r.id.startsWith('raise-lucky-')
+      ),
+      specialLuckyDrawUnlocked: false,
+      specialLuckyDrawClaimed: undefined,
+      classroomPerks: [],
+      loginStreak: nextStreak,
+      disclaimers: (s.disclaimers || []).filter(
+        (d) =>
+          !d.id.startsWith('disc-streak-spin-') &&
+          !d.id.startsWith('disc-special-draw-')
+      ),
+      walletLedger: (s.walletLedger || []).filter(
+        (l) => !l.id.startsWith('led-streak-spin-')
+      ),
+    };
+  });
+}

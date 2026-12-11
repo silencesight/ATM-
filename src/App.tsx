@@ -41,6 +41,7 @@ import {
 import {
   FEATURED_DRAWING_DURATION_MS,
   formatLeaderboardShortName,
+  resetLegacyLuckyDrawData,
 } from './utils/studentFormatters';
 import {
   CloudClassroomState,
@@ -345,6 +346,13 @@ export default function App() {
     TeacherSettings['rateChangeNotification'] | null
   >(null);
 
+  // One-time cleanup of pre-adjustment Lucky Draw prizes
+  useEffect(() => {
+    if (isStandaloneStudentWeb || settings.luckyDrawResetV2Done) return;
+    setStudents((prev) => resetLegacyLuckyDrawData(prev));
+    setSettings((prev) => ({ ...prev, luckyDrawResetV2Done: true }));
+  }, [isStandaloneStudentWeb, settings.luckyDrawResetV2Done]);
+
   // Toast Helper
   const addToast = (type: 'success' | 'warning' | 'info', title: string, message: string) => {
     const id = `toast_${Date.now()}_${Math.random()}`;
@@ -431,8 +439,13 @@ export default function App() {
 
           if (isLocalDefaultSample || isCloudNewerOrEqual) {
             isApplyingRemoteUpdateRef.current = true;
+            const needsLuckyReset = !cloud.settings?.luckyDrawResetV2Done;
             if (Array.isArray(cloud.students) && cloud.students.length > 0) {
-              setStudents(cloud.students);
+              setStudents(
+                needsLuckyReset
+                  ? resetLegacyLuckyDrawData(cloud.students)
+                  : cloud.students
+              );
             }
             if (Array.isArray(cloud.loans)) {
               setLoans(cloud.loans);
@@ -453,6 +466,7 @@ export default function App() {
               setSettings((prev) => ({
                 ...prev,
                 ...cloud.settings,
+                luckyDrawResetV2Done: true,
                 cloudDatabaseUrl: prev.cloudDatabaseUrl || cloud.settings?.cloudDatabaseUrl,
                 cloudSupabaseKey: prev.cloudSupabaseKey || cloud.settings?.cloudSupabaseKey,
               }));
