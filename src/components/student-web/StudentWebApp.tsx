@@ -1089,6 +1089,26 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
 
   const handleAddToCart = (item: StoreItem) => {
     const currentQty = cart[item.id] || 0;
+    const isLuckyDrawItem =
+      item.id === 'store-lucky-draw' || item.iconType === 'lucky-draw';
+    if (isLuckyDrawItem) {
+      if (currentStudent?.specialLuckyDrawClaimed) {
+        triggerToast(
+          'warning',
+          '1-Time Limit Reached',
+          'You already redeemed your 1-time Special Lucky Draw.'
+        );
+        return;
+      }
+      if (currentStudent?.specialLuckyDrawUnlocked || currentQty >= 1) {
+        triggerToast(
+          'info',
+          'Already Unlocked / In Cart',
+          'You can only hold or redeem 1 Special Lucky Draw spin per student.'
+        );
+        return;
+      }
+    }
     if (!item.unlimitedStock && currentQty >= item.stock) {
       triggerToast('warning', 'Max Stock Reached', `Only ${item.stock} available in stock.`);
       return;
@@ -2290,6 +2310,7 @@ export const StudentWebApp: React.FC<StudentWebAppProps> = ({
               onClaimStreak={handleClaimLoginStreak}
               onSpinStreakLuckyDraw={handleSpinStreakLuckyDraw}
               onRedeemSpecialLuckyDraw={handleRedeemSpecialLuckyDraw}
+              onGoToStore={() => setActiveTab('store')}
             />
 
             {/* End-of-Month Salary Countdown */}

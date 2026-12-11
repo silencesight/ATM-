@@ -228,7 +228,7 @@ export interface StudentLoginStreak {
   consecutiveDays: number; // 0..5
   lastCheckInDate: string; // YYYY-MM-DD
   claimedDates: string[]; // YYYY-MM-DD dates claimed this week
-  tier: 'standard' | 'vip'; // standard <= 800 creditScore, vip > 800 creditScore
+  tier: 'standard' | 'vip'; // standard <= 810 creditScore, vip > 810 creditScore
   pendingStreakLuckySpin?: boolean;
   lastSpinPrize?: string;
 }
@@ -520,6 +520,7 @@ export interface Student {
 
   // Weekly Mon-Fri Login Streak & Lucky Draws
   loginStreak?: StudentLoginStreak;
+  specialLuckyDrawUnlocked?: boolean;
   specialLuckyDrawClaimed?: {
     prizeId: SpecialLuckyDrawPrizeId;
     label: string;

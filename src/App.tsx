@@ -3450,6 +3450,12 @@ export default function App() {
           'store'
         );
 
+        const boughtLuckyDraw = storeData.items.some(
+          (i) =>
+            i.itemId === 'store-lucky-draw' ||
+            i.itemName.toLowerCase().includes('lucky draw')
+        );
+
         setStudents((prev) =>
           prev.map((s) =>
             s.id === student.id
@@ -3463,6 +3469,11 @@ export default function App() {
                     ...purchaseRecords,
                     ...(s.storePurchasesHistory || []),
                   ],
+                  specialLuckyDrawUnlocked: s.specialLuckyDrawClaimed
+                    ? false
+                    : boughtLuckyDraw
+                    ? true
+                    : s.specialLuckyDrawUnlocked,
                   disclaimers: [disclaimer, ...(s.disclaimers || [])],
                 }
               : s

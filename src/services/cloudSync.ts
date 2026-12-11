@@ -1155,7 +1155,12 @@ export function applyStudentActionToState(
       const nextDay = isContinuingWeek
         ? Math.min(5, (existing?.consecutiveDays || 0) + 1)
         : 1;
-      const tier: 'standard' | 'vip' = s.creditScore > 800 ? 'vip' : 'standard';
+      const tier: 'standard' | 'vip' =
+        isContinuingWeek && existing?.tier
+          ? existing.tier
+          : s.creditScore > 810
+          ? 'vip'
+          : 'standard';
 
       let cashEarned = 0;
       let pendingSpin = false;
@@ -1177,8 +1182,8 @@ export function applyStudentActionToState(
         newBalance: nextBalance,
         delta: cashEarned,
         reason: pendingSpin
-          ? `🔥 Day 5 VIP Streak Complete (>800 FICO)! Unlocked 1 Streak Lucky Draw Spin!`
-          : `🔥 Mon–Fri Login Streak Day ${nextDay}/5 (${tier === 'vip' ? 'VIP >800' : 'Standard'}): +E$${cashEarned}`,
+          ? `🔥 Day 5 VIP Streak Complete (>810 FICO)! Unlocked 1 Streak Lucky Draw Spin!`
+          : `🔥 Mon–Fri Login Streak Day ${nextDay}/5 (${tier === 'vip' ? 'VIP >810' : 'Standard'}): +E$${cashEarned}`,
         category: 'reward',
         createdAt: nowIso,
       };
@@ -1304,7 +1309,7 @@ export function applyStudentActionToState(
 
     const updatedStudents = state.students.map((s) => {
       if (s.id !== action.studentId) return s;
-      if (s.specialLuckyDrawClaimed) return s;
+      if (!s.specialLuckyDrawUnlocked || s.specialLuckyDrawClaimed) return s;
 
       const standardBase =
         s.paymentFrequency === 'monthly'
@@ -1364,6 +1369,7 @@ export function applyStudentActionToState(
         ...s,
         customSalaryAmount: nextSalary,
         salaryRaisesHistory: newRaiseHistory,
+        specialLuckyDrawUnlocked: false,
         specialLuckyDrawClaimed: {
           prizeId: prize.id,
           label: prize.label,

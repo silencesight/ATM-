@@ -18,6 +18,7 @@ interface StreakAndLuckyDrawPanelProps {
   onClaimStreak: (weekId: string, dateKey: string, prevWeekdayKey: string | null) => Promise<void>;
   onSpinStreakLuckyDraw: (prizeId: StreakLuckyDrawPrizeId) => Promise<void>;
   onRedeemSpecialLuckyDraw: (prizeId: SpecialLuckyDrawPrizeId) => Promise<void>;
+  onGoToStore?: () => void;
 }
 
 const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
@@ -27,12 +28,15 @@ export const StreakAndLuckyDrawPanel: React.FC<StreakAndLuckyDrawPanelProps> = (
   onClaimStreak,
   onSpinStreakLuckyDraw,
   onRedeemSpecialLuckyDraw,
+  onGoToStore,
 }) => {
   const ctx = getWeekdayStreakContext();
   const streak = student.loginStreak;
-  const isVip = student.creditScore > 800;
-
   const isSameWeek = streak?.weekId === ctx.weekId;
+  const isVip =
+    isSameWeek && streak?.tier
+      ? streak.tier === 'vip'
+      : student.creditScore > 810;
   const alreadyClaimedToday =
     Boolean(streak) &&
     (streak!.lastCheckInDate === ctx.dateKey || streak!.claimedDates?.includes(ctx.dateKey));
@@ -137,7 +141,7 @@ export const StreakAndLuckyDrawPanel: React.FC<StreakAndLuckyDrawPanelProps> = (
                       : 'bg-amber-500/20 border border-amber-400/40 text-amber-200'
                   }`}
                 >
-                  {isVip ? 'VIP (>800 Score)' : 'Standard (≤800)'}
+                  {isVip ? 'VIP (>810 Score)' : 'Standard (≤810)'}
                 </span>
               </div>
               <p className="text-[11px] font-mono text-on-surface-variant">
@@ -272,7 +276,7 @@ export const StreakAndLuckyDrawPanel: React.FC<StreakAndLuckyDrawPanelProps> = (
               <Lock className="w-3.5 h-3.5" />
               Redeemed: {student.specialLuckyDrawClaimed.label}
             </span>
-          ) : (
+          ) : student.specialLuckyDrawUnlocked ? (
             <button
               type="button"
               disabled={isSpinningSpecial}
@@ -280,7 +284,16 @@ export const StreakAndLuckyDrawPanel: React.FC<StreakAndLuckyDrawPanelProps> = (
               className="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-400 to-indigo-500 text-slate-950 font-headline font-extrabold text-xs shadow-lg hover:brightness-110 transition-all cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>{isSpinningSpecial ? 'Drawing...' : 'Redeem Special Lucky Draw'}</span>
+              <span>{isSpinningSpecial ? 'Drawing...' : 'Spin Your Store Lucky Draw!'}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => onGoToStore?.()}
+              className="px-4 py-2 rounded-xl glass-well border border-cyan-400/40 text-cyan-200 font-headline font-extrabold text-xs hover:bg-cyan-500/15 transition-all cursor-pointer flex items-center gap-1.5"
+            >
+              <Lock className="w-3.5 h-3.5" />
+              <span>Buy &quot;A spin of the Lucky Draw&quot; in Store</span>
             </button>
           )}
         </div>

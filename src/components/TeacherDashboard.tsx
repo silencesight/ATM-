@@ -1775,7 +1775,7 @@ export const TeacherDashboard: React.FC<TeacherDashboardProps> = ({
                           🔥 Mon–Fri Streak: Day {student.loginStreak?.consecutiveDays || 0}/5
                         </span>
                         <span className="text-on-surface-variant">
-                          {student.creditScore > 800 ? 'VIP (>800)' : 'Standard'}
+                          {student.creditScore > 810 ? 'VIP (>810)' : 'Standard'}
                         </span>
                       </div>
                       {student.classroomPerks && student.classroomPerks.length > 0 && (
